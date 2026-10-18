@@ -3,7 +3,7 @@
    Flow ignora los eventos sintéticos. Acá solo se lee estado y se capturan imágenes. */
 (() => {
   "use strict";
-  const FLOW_SCRIPT_VERSION = 23;
+  const FLOW_SCRIPT_VERSION = 24;
   // Si ya está cargada la versión correcta, no hago nada.
   if (window.__flowbridgeVersion === FLOW_SCRIPT_VERSION) return;
   window.__flowbridgeVersion = FLOW_SCRIPT_VERSION;
@@ -368,6 +368,7 @@
   // se ve exactamente igual que "todavía generando" (pasó: 7 minutos sin señal).
   function tarjetas() {
     const out = [];
+    // 1. Tarjetas con imagen ya renderizada
     document.querySelectorAll("img").forEach((i) => {
       const src = i.currentSrc || i.src || "";
       if (!/flow\.google\.com\/asb|lh3\.googleusercontent/.test(src)) return;
@@ -377,7 +378,24 @@
       const t = (p.textContent || "").replace(/\s+/g, " ").trim();
       if (t) out.push(t.slice(0, 220));
     });
-    return [...new Set(out)].slice(-4);
+    // 2. Tarjetas en progreso (placeholders con spinner o porcentaje que aún no tienen <img>)
+    document.querySelectorAll("[role='progressbar'],mat-progress-spinner,mat-spinner,.mat-mdc-progress-spinner").forEach((sp) => {
+      let p = sp.parentElement;
+      for (let k = 0; k < 5 && p; k++) p = p.parentElement;
+      if (!p) return;
+      const t = (p.textContent || "").replace(/\s+/g, " ").trim();
+      if (t) out.push("progreso:" + t.slice(0, 180));
+    });
+    // 3. Bloques de texto en el tablero que contengan porcentajes o prompts
+    document.querySelectorAll("button,[role='button'],div,span").forEach((el) => {
+      const txt = (el.textContent || "").trim();
+      if (/^\d{1,2}\s*%$/.test(txt)) {
+        let p = el.parentElement;
+        for (let k = 0; k < 3 && p; k++) p = p.parentElement;
+        if (p) out.push("progreso:" + (p.textContent || "").replace(/\s+/g, " ").trim().slice(0, 180));
+      }
+    });
+    return [...new Set(out)].slice(-8);
   }
 
   function panelTexto() {
@@ -459,6 +477,7 @@
         tapa: tapaBoton(),
         urls: flowUrls(),
         tarjetas: tarjetas(),
+        panelInicio: (document.querySelector("main") || document.body)?.textContent?.slice(0, 300) || "",
         avisos: [...document.querySelectorAll('[role="alert"],.mat-mdc-snack-bar-container,.toast')]
           .filter(vis).map((e) => (e.innerText || "").replace(/\s+/g, " ").trim().slice(0, 200)).filter(Boolean).slice(0, 3),
         visible: document.visibilityState,

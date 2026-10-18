@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 27;
+const CODE_VERSION = 28;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -261,7 +261,7 @@ async function waitForAnswer(tabId, timeoutMs) {
 // Flow ignora los eventos sintéticos: el texto y el Enter van por el API debugger,
 // que produce eventos confiables (isTrusted). Se adjunta solo para enviar y se suelta.
 
-const FLOW_SCRIPT_VERSION = 23;
+const FLOW_SCRIPT_VERSION = 24;
 
 const FLOW_TAB_KEY = "flowTabId";
 
@@ -1040,9 +1040,7 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
     //    (abrir y cerrar cuesta ~7 s y encima se lleva el foco).
     const st0 = await ask(tab.id, { kind: "QUICK_STATE" }, 8000);
     const urlsAntes = (st0 && st0.state && st0.state.urls) || [];
-    // Las tarjetas del proyecto: si el envío es de verdad, aparece una nueva con el
-    // prompt. Es la comprobación que faltaba: la caja vacía sola puede ser texto perdido.
-    const tarjetasAntes = (st0 && st0.state && st0.state.tarjetas) || [];
+    const panelAntes = (st0 && st0.state && st0.state.panelInicio) || "";
     const aj = await aplicarAjustes(tab.id, msg);
     avisos.push(...aj.avisos);
     marcar("ajustes", tFase); tFase = Date.now();
@@ -1061,19 +1059,25 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
         if (s.generating) return { si: true, por: "apareció Detener", fuerte: true };
         const nuevas = (s.urls || []).filter((u) => !urlsAntes.includes(u));
         if (nuevas.length) return { si: true, por: "apareció una imagen", fuerte: true };
+        // Si aparece un spinner o barra de progreso en la página:
+        if (s.cargando) return { si: true, por: "apareció indicador de carga", fuerte: true };
         // La caja vacía es señal, pero DÉBIL: también queda vacía si el texto se
         // perdió. Antes alcanzaba sola y daba por bueno un envío que no salió, y
         // los reintentos duplicaban pedidos.
         if (s.vacio && s.hasComposer) debil = { si: true, por: "la caja quedó vacía", fuerte: false };
         await new Promise((r) => setTimeout(r, 120));
       }
-      // La caja vacía solo cuenta si además hay una TARJETA nueva: sin eso, el texto
-      // se perdió y dar el envío por bueno cuesta 10 minutos de espera al pedo.
+      // La caja vacía cuenta si hay una tarjeta nueva, o si cambió el texto del panel (apareció el prompt/progreso en el tablero):
       if (debil) {
         const q2 = await ask(tab.id, { kind: "QUICK_STATE" }, 8000);
-        const t2 = (q2 && q2.state && q2.state.tarjetas) || [];
-        const hayNueva = t2.length !== tarjetasAntes.length || t2.some((x) => !tarjetasAntes.includes(x));
-        return hayNueva ? { ...debil, tarjetaNueva: true } : { si: false, por: "la caja quedó vacía pero no apareció ninguna tarjeta: el texto se perdió" };
+        const s2 = (q2 && q2.state) || {};
+        const t2 = s2.tarjetas || [];
+        const panelDespues = s2.panelInicio || "";
+        const hayNuevaTarjeta = t2.length !== tarjetasAntes.length || t2.some((x) => !tarjetasAntes.includes(x));
+        const fragmentoPrompt = String(msg.prompt || "").slice(0, 15).toLowerCase();
+        const aparecioEnPanel = fragmentoPrompt && panelDespues.toLowerCase().includes(fragmentoPrompt) && !panelAntes.toLowerCase().includes(fragmentoPrompt);
+        const hayCambio = hayNuevaTarjeta || aparecioEnPanel || s2.cargando;
+        return hayCambio ? { ...debil, tarjetaNueva: true } : { si: false, por: "la caja quedó vacía pero no apareció ninguna tarjeta: el texto se perdió" };
       }
       return { si: false };
     };
