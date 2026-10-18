@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 31;
+const CODE_VERSION = 36;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -261,7 +261,7 @@ async function waitForAnswer(tabId, timeoutMs) {
 // Flow ignora los eventos sintéticos: el texto y el Enter van por el API debugger,
 // que produce eventos confiables (isTrusted). Se adjunta solo para enviar y se suelta.
 
-const FLOW_SCRIPT_VERSION = 26;
+const FLOW_SCRIPT_VERSION = 27;
 
 const FLOW_TAB_KEY = "flowTabId";
 
@@ -581,17 +581,32 @@ async function flowWritePrompt(tabId, texto) {
     return ultimo;
   };
 
-  // Limpiar solo si hay algo escrito: el Ctrl+A + Supr reales cuestan ~300 ms y
-  // pelean con el editor cuando no hace falta.
+  const enfocar = async () => {
+    await ask(tabId, { kind: "FOCUS_COMPOSER" }, 10000);
+    const box = await ask(tabId, { kind: "COMPOSER_BOX" }, 5000);
+    if (box && box.ok && box.box) {
+      await withDebugger(tabId, async () => {
+        await cdpSend(tabId, "Input.dispatchMouseEvent", { type: "mousePressed", x: box.box.x, y: box.box.y, button: "left", clickCount: 1 });
+        await cdpSend(tabId, "Input.dispatchMouseEvent", { type: "mouseReleased", x: box.box.x, y: box.box.y, button: "left", clickCount: 1 });
+      });
+    }
+  };
+
   const limpiarSiHaceFalta = async () => {
     const s = await leer();
-    if (s.texto) await flowClearReal(tabId);
+    if (s.texto) {
+      await enfocar();
+      await flowClearReal(tabId);
+      const s2 = await leer();
+      if (s2.texto) await ask(tabId, { kind: "CLEAR_PROMPT" }, 5000);
+    }
   };
 
   // Vía 1: insertText, una sola orden. La más rápida y aguanta acentos y emojis.
   const escribirDeUna = async () => {
+    await flowEscape(tabId);
+    await enfocar();
     await limpiarSiHaceFalta();
-    await ask(tabId, { kind: "FOCUS_COMPOSER" }, 10000);
     return await withDebugger(tabId, async () => {
       await cdpSend(tabId, "Input.insertText", { text: texto });
       return { ok: true };
@@ -601,8 +616,9 @@ async function flowWritePrompt(tabId, texto) {
   // Vía 2: una tecla real por carácter. Es el respaldo: la que el editor registra
   // siempre (y la que sirve si el texto quedó en un estado raro).
   const escribirConTeclas = async () => {
+    await flowEscape(tabId);
+    await enfocar();
     await limpiarSiHaceFalta();
-    await ask(tabId, { kind: "FOCUS_COMPOSER" }, 10000);
     return await withDebugger(tabId, async () => {
       for (const ch of String(texto || "")) {
         await cdpSend(tabId, "Input.dispatchKeyEvent", { type: "keyDown", text: ch, unmodifiedText: ch });
@@ -1084,7 +1100,7 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
     };
 
     const clic = await flowClickSubmit(tab.id);
-    let a = clic.ok ? await arranco(1500) : { si: false };
+    let a = clic.ok ? await arranco(2600) : { si: false };
     intentos.push({ via: "clic", ok: clic.ok, error: clic.error || null, si: !!a.si, por: a.por || null });
     if (!a.si) {
       const sent = await flowSendEnter(tab.id);
@@ -1160,20 +1176,20 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
       };
     }
 
+    tFase = Date.now();
+    const cap = await capturar();
     marcar("captura", tFase);
     const out = {
       ok: true,
       text: "",
-      images: [],
+      images: (cap && cap.ok && cap.images) ? cap.images : [],
       project: proj && proj.projectId,
       visibilidad: visibilidad.modo,
       espera: { segundos: waited.segundos, vioDetener: waited.vioDetener, nuevas: (waited.nuevas || []).length },
       intentos,
     };
+    if (cap && !cap.ok) out.imageError = cap.error;
     if (avisos.length) out.avisos = avisos;
-    const cap = await capturar();
-    if (cap && cap.ok && cap.images) out.images = cap.images;
-    out.imageError = cap && cap.error;
     return out;
   } finally {
     // La pestaña y la sesión CDP se sueltan SIEMPRE, pase lo que pase.

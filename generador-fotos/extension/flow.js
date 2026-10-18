@@ -3,7 +3,7 @@
    Flow ignora los eventos sintéticos. Acá solo se lee estado y se capturan imágenes. */
 (() => {
   "use strict";
-  const FLOW_SCRIPT_VERSION = 26;
+  const FLOW_SCRIPT_VERSION = 27;
   // Si ya está cargada la versión correcta, no hago nada.
   if (window.__flowbridgeVersion === FLOW_SCRIPT_VERSION) return;
   window.__flowbridgeVersion = FLOW_SCRIPT_VERSION;
@@ -77,8 +77,19 @@
     return out;
   }
 
+  async function fetchAsset(url) {
+    // Para CDNs externos (flow-content.google, lh3.googleusercontent) con Access-Control-Allow-Origin: *,
+    // usar credentials: "include" está PROHIBIDO por la especificación Fetch y lanza TypeError: Failed to fetch.
+    // fetch(url) usa same-origin para cookies por defecto, y CORS anónimo para orígenes externos.
+    try {
+      const res = await fetch(url);
+      if (res.ok) return res;
+    } catch { /* reintento con include si hiciera falta */ }
+    return await fetch(url, { credentials: "include" });
+  }
+
   async function toBase64(url) {
-    const res = await fetch(url, { credentials: "include" });
+    const res = await fetchAsset(url);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const blob = await res.blob();
     const dataUrl = await new Promise((resolve, reject) => {
@@ -99,7 +110,7 @@
     if (!found.length) return { ok: false, error: "no hay imágenes para medir" };
     const url = found[found.length - 1].url;
     try {
-      const res = await fetch(url, { credentials: "include" });
+      const res = await fetchAsset(url);
       if (!res.ok) return { ok: false, error: "HTTP " + res.status, url };
       const bytes = new Uint8Array(await res.arrayBuffer());
       // FNV-1a salteando bytes: alcanza para detectar un cambio y es baratísimo.
@@ -134,9 +145,9 @@
       try {
         const urlFinal = ajustarResolucion(f.url, calidad);
         const { mime, base64 } = await toBase64(urlFinal);
-        images.push({ mime, base64, w: f.w, h: f.h, calidad: calidad || "2k", bytes: Math.floor(base64.length * 0.75) });
+        images.push({ mime, base64, url: urlFinal, w: f.w, h: f.h, calidad: calidad || "2k", bytes: Math.floor(base64.length * 0.75) });
       } catch (e) {
-        images.push({ error: String((e && e.message) || e), url: f.url.slice(0, 100) });
+        images.push({ error: String((e && e.message) || e), url: f.url });
       }
     }
     if (!images.length) return { ok: false, error: "no pude leer ninguna imagen", images: [] };
@@ -203,6 +214,9 @@
 
   function closeGenSettings() {
     if (!overlayAbierto()) return { ok: true, yaCerrado: true };
+    try {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true }));
+    } catch { /* sigue */ }
     const t = btn("Activador de ajustes");
     if (t) { try { t.click(); } catch { /* sigue */ } }
     return { ok: true };
@@ -320,7 +334,7 @@
 
   // Inspección: todos los botones visibles, los indicadores de progreso y las
   // imágenes. Es lo que permite elegir los selectores correctos sin adivinar.
-  function inspeccionar() {
+  async function inspeccionar() {
     const botones = [...document.querySelectorAll("button,[role='button']")]
       .filter(vis)
       .map((b) => ({
@@ -530,7 +544,7 @@
         case "OPEN_INGREDIENTS": sendResponse(openIngredients()); break;
         case "SUBMIT_BOX": sendResponse(submitBox()); break;
         case "COMPOSER_BOX": sendResponse(composerBox()); break;
-        case "INSPECCIONAR": sendResponse(inspeccionar()); break;
+        case "INSPECCIONAR": sendResponse(await inspeccionar()); break;
         case "GET_STATE": sendResponse(getState()); break;
         case "QUICK_STATE": sendResponse(quickState()); break;
         case "FOCUS_COMPOSER": sendResponse(focusComposer()); break;

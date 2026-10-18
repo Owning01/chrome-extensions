@@ -431,6 +431,18 @@ async def on_ws_message(websocket, msg: dict) -> None:
                                             {"w": img.get("w"), "h": img.get("h"), "task_id": tid}))
                 except Exception as exc:
                     log(f"No pude guardar una imagen: {exc}")
+            elif img.get("url"):
+                try:
+                    req = urllib.request.Request(img["url"], headers={"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req, timeout=30) as resp:
+                        data = resp.read()
+                        mime = resp.headers.get("Content-Type") or "image/jpeg"
+                        saved.append(save_image(base64.b64encode(data).decode("ascii"), mime,
+                                                {"w": img.get("w"), "h": img.get("h"), "task_id": tid}))
+                except Exception as exc:
+                    log(f"No pude descargar imagen por URL: {exc}")
+            elif img.get("error"):
+                log(f"Extensión reportó error en imagen: {img['error']}")
         result = {
             "id": tid,
             "ok": bool(msg.get("ok")),
@@ -470,7 +482,7 @@ async def send_command(cmd: dict) -> None:
 
 async def make_server(ws_port: int):
     import websockets
-    return await websockets.serve(lambda ws: ws_client(ws, ws_port), "127.0.0.1", ws_port)
+    return await websockets.serve(lambda ws: ws_client(ws, ws_port), "127.0.0.1", ws_port, max_size=64 * 1024 * 1024)
 
 
 # ---------------------------------------------------------------- HTTP API
@@ -985,7 +997,7 @@ def start_in_thread(ws_port: int = 8787, http_port: int = 8788, downloads=None,
 
     async def serve():
         import websockets
-        async with websockets.serve(lambda ws: ws_client(ws, ws_port), "127.0.0.1", ws_port):
+        async with websockets.serve(lambda ws: ws_client(ws, ws_port), "127.0.0.1", ws_port, max_size=64 * 1024 * 1024):
             log(f"WebSocket listo en ws://127.0.0.1:{ws_port}")
             log(f"API del harness en http://127.0.0.1:{http_port}")
             log(f"Imágenes en {IMAGES}")
