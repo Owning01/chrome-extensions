@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 28;
+const CODE_VERSION = 29;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -1040,6 +1040,7 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
     //    (abrir y cerrar cuesta ~7 s y encima se lleva el foco).
     const st0 = await ask(tab.id, { kind: "QUICK_STATE" }, 8000);
     const urlsAntes = (st0 && st0.state && st0.state.urls) || [];
+    const tarjetasAntes = (st0 && st0.state && st0.state.tarjetas) || [];
     const panelAntes = (st0 && st0.state && st0.state.panelInicio) || "";
     const aj = await aplicarAjustes(tab.id, msg);
     avisos.push(...aj.avisos);
