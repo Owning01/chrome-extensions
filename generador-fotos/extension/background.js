@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 26;
+const CODE_VERSION = 27;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -261,7 +261,7 @@ async function waitForAnswer(tabId, timeoutMs) {
 // Flow ignora los eventos sintéticos: el texto y el Enter van por el API debugger,
 // que produce eventos confiables (isTrusted). Se adjunta solo para enviar y se suelta.
 
-const FLOW_SCRIPT_VERSION = 22;
+const FLOW_SCRIPT_VERSION = 23;
 
 const FLOW_TAB_KEY = "flowTabId";
 
@@ -1127,7 +1127,8 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
     //    verdad que importa (el archivo, no la señal).
     const capturar = async () => {
       if (msg.wantImages === false) return null;
-      return await ask(tab.id, { kind: "CAPTURE_IMAGES", max: msg.maxImages || 4 }, 120000);
+      const calidad = msg.quality || msg.calidad || "2k";
+      return await ask(tab.id, { kind: "CAPTURE_IMAGES", max: msg.maxImages || 4, calidad }, 120000);
     };
 
     if (!waited.ok) {

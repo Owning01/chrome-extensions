@@ -795,6 +795,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     command["model"] = str(body["model"])
                 if body.get("aspect"):
                     command["aspect"] = str(body["aspect"])
+                if body.get("quality") or body.get("calidad"):
+                    command["quality"] = str(body.get("quality") or body.get("calidad"))
                 # Imagen para editar: puede venir como id de /images o como ruta
                 ref = body.get("image") or body.get("image_id")
                 if ref:

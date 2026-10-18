@@ -3,7 +3,7 @@
    Flow ignora los eventos sintéticos. Acá solo se lee estado y se capturan imágenes. */
 (() => {
   "use strict";
-  const FLOW_SCRIPT_VERSION = 22;
+  const FLOW_SCRIPT_VERSION = 23;
   // Si ya está cargada la versión correcta, no hago nada.
   if (window.__flowbridgeVersion === FLOW_SCRIPT_VERSION) return;
   window.__flowbridgeVersion = FLOW_SCRIPT_VERSION;
@@ -114,14 +114,23 @@
     }
   }
 
-  async function captureImages(max = 4) {
+  function ajustarResolucion(url, calidad) {
+    if (!calidad) return url;
+    const q = String(calidad).trim().toLowerCase();
+    // 2k = s2048 o s0 (tamaño completo), 1k = s1024 o s1600 estándar
+    const sParam = (q === "2k" || q === "2" || q === "alta" || q === "max") ? "=s2048-rw" : "=s1024-rw";
+    return url.replace(/=s\d+[^?&]*/, sParam);
+  }
+
+  async function captureImages(max = 4, calidad = "2k") {
     const found = flowImages();
     if (!found.length) return { ok: false, error: "no encontré imágenes en el proyecto", images: [] };
     const images = [];
     for (const f of found.slice(-max)) {
       try {
-        const { mime, base64 } = await toBase64(f.url);
-        images.push({ mime, base64, w: f.w, h: f.h, bytes: Math.floor(base64.length * 0.75) });
+        const urlFinal = ajustarResolucion(f.url, calidad);
+        const { mime, base64 } = await toBase64(urlFinal);
+        images.push({ mime, base64, w: f.w, h: f.h, calidad: calidad || "2k", bytes: Math.floor(base64.length * 0.75) });
       } catch (e) {
         images.push({ error: String((e && e.message) || e), url: f.url.slice(0, 100) });
       }
@@ -503,7 +512,7 @@
         case "SET_ASPECT": sendResponse(await setAspect(msg.ratio)); break;
         case "ENSURE_PROJECT": sendResponse(await ensureProject()); break;
         case "WAIT_DONE": sendResponse(await waitDone(msg.timeoutMs || 180000, msg.imagenesAntes)); break;
-        case "CAPTURE_IMAGES": sendResponse(await captureImages(msg.max || 4)); break;
+        case "CAPTURE_IMAGES": sendResponse(await captureImages(msg.max || 4, msg.calidad || msg.quality || "2k")); break;
         case "HUELLA": sendResponse(await huellaUltima()); break;
         default: sendResponse({ ok: false, error: "comando desconocido: " + msg?.kind });
       }
