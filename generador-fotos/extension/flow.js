@@ -3,7 +3,7 @@
    Flow ignora los eventos sintéticos. Acá solo se lee estado y se capturan imágenes. */
 (() => {
   "use strict";
-  const FLOW_SCRIPT_VERSION = 24;
+  const FLOW_SCRIPT_VERSION = 26;
   // Si ya está cargada la versión correcta, no hago nada.
   if (window.__flowbridgeVersion === FLOW_SCRIPT_VERSION) return;
   window.__flowbridgeVersion = FLOW_SCRIPT_VERSION;
@@ -49,7 +49,7 @@
     const out = [];
     document.querySelectorAll("img").forEach((i) => {
       const src = i.currentSrc || i.src || i.getAttribute("data-src") || "";
-      if (!/flow\.google\.com\/asb|lh3\.googleusercontent|googleusercontent/.test(src)) return;
+      if (!/flow-content\.google|flow\.google\.com\/asb|lh3\.googleusercontent|googleusercontent/.test(src)) return;
       // Avatares e íconos (la foto de perfil de 64 px): no son resultados y hacen
       // ruido en la cuenta de "imagen nueva".
       const r = i.getBoundingClientRect();
@@ -66,7 +66,7 @@
     const out = [];
     document.querySelectorAll("img").forEach((i) => {
       const src = i.currentSrc || i.src || "";
-      if (!/flow\.google\.com\/asb|lh3\.googleusercontent|googleusercontent/.test(src)) return;
+      if (!/flow-content\.google|flow\.google\.com\/asb|lh3\.googleusercontent|googleusercontent/.test(src)) return;
       const nat = i.naturalWidth || 0;
       if (nat && nat < 300) return;
       const r = i.getBoundingClientRect();
@@ -119,7 +119,11 @@
     const q = String(calidad).trim().toLowerCase();
     // 2k = s2048 o s0 (tamaño completo), 1k = s1024 o s1600 estándar
     const sParam = (q === "2k" || q === "2" || q === "alta" || q === "max") ? "=s2048-rw" : "=s1024-rw";
-    return url.replace(/=s\d+[^?&]*/, sParam);
+    if (/=s\d+[^?&]*/.test(url)) {
+      return url.replace(/=s\d+[^?&]*/, sParam);
+    }
+    // Si la URL no tiene parámetro =s (como flow-content.google/image/uuid), se mantiene limpia con sus tokens
+    return url;
   }
 
   async function captureImages(max = 4, calidad = "2k") {
@@ -330,13 +334,17 @@
     const progreso = [...document.querySelectorAll('[role="progressbar"],mat-progress-spinner,mat-spinner,.mat-mdc-progress-spinner')]
       .map((e) => ({ tag: e.tagName, aria: e.getAttribute("aria-label"), vis: vis(e) }));
     const imgs = flowImages().map((i) => ({ w: i.w, h: i.h, src: (i.url || "").slice(0, 80) }));
+    const todasLasImg = [...document.querySelectorAll("img")].map((i) => ({
+      src: (i.currentSrc || i.src || i.getAttribute("src") || i.getAttribute("data-src") || "").slice(0, 100),
+      w: i.width, h: i.height, natW: i.naturalWidth, natH: i.naturalHeight, vis: vis(i)
+    }));
     const editables = [...document.querySelectorAll('[contenteditable="true"],textarea,input[type="text"]')]
       .map((e) => ({
         tag: e.tagName, role: e.getAttribute("role"), ph: e.getAttribute("placeholder") || e.getAttribute("aria-placeholder"),
         vis: vis(e), x: Math.round(e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2),
         y: Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2),
       }));
-    return { ok: true, botones: botones.slice(0, 30), progreso, imgs, editables, focoEn: (document.activeElement && (document.activeElement.getAttribute("aria-label") || document.activeElement.tagName)) || null };
+    return { ok: true, botones: botones.slice(0, 30), progreso, imgs, todasLasImg, editables, focoEn: (document.activeElement && (document.activeElement.getAttribute("aria-label") || document.activeElement.tagName)) || null };
   }
 
   // Centro del botón de enviar, en píxeles del viewport. Sirve para el clic real
@@ -371,7 +379,7 @@
     // 1. Tarjetas con imagen ya renderizada
     document.querySelectorAll("img").forEach((i) => {
       const src = i.currentSrc || i.src || "";
-      if (!/flow\.google\.com\/asb|lh3\.googleusercontent/.test(src)) return;
+      if (!/flow-content\.google|flow\.google\.com\/asb|lh3\.googleusercontent/.test(src)) return;
       let p = i.parentElement;
       for (let k = 0; k < 4 && p; k++) p = p.parentElement;
       if (!p) return;
