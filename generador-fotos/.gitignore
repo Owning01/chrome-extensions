@@ -1,0 +1,14 @@
+# Datos y estado local
+data/
+chrome-profile/
+.setup_lock
+
+# Build del ejecutable
+GeneradorFotos/
+build/
+*.spec
+
+# Python
+__pycache__/
+*.pyc
+launcher-error.log

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<style>
+  body { width: 280px; font-family: system-ui, sans-serif; padding: 12px; margin: 0; }
+  h3 { margin: 0 0 8px; font-size: 15px; }
+  #count { color: #555; font-size: 12px; margin-bottom: 10px; }
+  ul { list-style: none; padding: 0; margin: 0 0 10px; max-height: 160px; overflow-y: auto; }
+  li { display: flex; justify-content: space-between; align-items: center;
+       background: #f3f3f3; border-radius: 6px; padding: 4px 8px; margin-bottom: 4px; font-size: 13px; }
+  li button { border: none; background: none; cursor: pointer; font-size: 14px; }
+  .row { display: flex; gap: 6px; }
+  input { flex: 1; padding: 6px; border: 1px solid #ccc; border-radius: 6px; }
+  button.add { padding: 6px 10px; border: none; border-radius: 6px; background: #111; color: #fff; cursor: pointer; }
+  .autonext { border-top: 1px solid #e5e5e5; margin-top: 10px; padding-top: 8px; font-size: 13px; }
+  .autonext label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .autonext small { display: block; color: #555; margin: 4px 0 6px; }
+  .autonext input[type="text"] { width: 100%; box-sizing: border-box; padding: 5px; border: 1px solid #ccc; border-radius: 6px; }
+</style>
+</head>
+<body>
+  <h3>Bloqueador de Pestañas</h3>
+  <div id="count"></div>
+  <ul id="list"></ul>
+  <div class="row">
+    <input id="input" placeholder="ej: pelispedia.mov" />
+    <button class="add" id="add">+</button>
+  </div>
+  <div class="autonext">
+    <label><input type="checkbox" id="autoNext" /> Pasar solo al capítulo siguiente</label>
+    <small id="autonextCount"></small>
+    <input type="text" id="autoNextSelector" placeholder="selector CSS del boton 'siguiente' (opcional)" />
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

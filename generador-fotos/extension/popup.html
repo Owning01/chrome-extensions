@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Generador Fotos</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <h1>Generador Fotos</h1>
+  <span id="dot" class="dot off" title="Estado del puente"></span>
+</header>
+
+<section class="row">
+  <label for="port">Puerto</label>
+  <input id="port" type="number" min="1" max="65535" step="1" value="8787">
+  <button id="reconnect">Reconectar</button>
+</section>
+
+<div class="statusline">
+  <span id="conn">Sin conectar</span>
+  <span id="active"></span>
+</div>
+
+<section class="btns">
+  <button id="state">Estado del chat</button>
+  <button id="capture">Capturar imágenes</button>
+</section>
+
+<main id="log" class="log"></main>
+
+<footer>
+  <p>El harness habla por <code>ws://127.0.0.1:&lt;puerto&gt;</code>. Corré <code>bridge.py</code> en Windows.</p>
+</footer>
+
+<script src="popup.js"></script>
+</body>
+</html>

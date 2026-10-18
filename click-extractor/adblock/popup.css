@@ -1,0 +1,271 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --panel: #111c30;
+  --panel-2: #16243b;
+  --text: #e8eef7;
+  --muted: #9aa8bd;
+  --line: #2a3a55;
+  --cyan: #22d3ee;
+  --cyan-deep: #0e7490;
+  --orange: #fb923c;
+  --orange-deep: #9a3412;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 370px;
+  max-height: 580px;
+  margin: 0;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
+}
+
+.popup-shell {
+  padding: 18px;
+}
+
+.popup-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.logo {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+.popup-header p,
+.intro,
+.status,
+footer {
+  color: var(--muted);
+}
+
+.popup-header p {
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.intro {
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+}
+
+.button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+
+.button:hover {
+  transform: translateY(-1px);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+  transform: none;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.button-primary {
+  background: var(--cyan-deep);
+}
+
+.button-primary:hover {
+  background: #0891b2;
+}
+
+.button-warm {
+  background: var(--orange-deep);
+}
+
+.button-warm:hover {
+  background: #c2410c;
+}
+
+.button-quiet {
+  border-color: var(--line);
+  background: var(--panel);
+}
+
+.button-quiet:hover {
+  border-color: var(--cyan);
+  background: var(--panel-2);
+}
+
+.adblock-panel {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+}
+
+.adblock-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+
+.section-label {
+  margin: 0 0 3px;
+  color: var(--cyan);
+  font: 700 10px/1.2 Consolas, monospace;
+  letter-spacing: .05em;
+}
+
+.adblock-heading h2 {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.state-pill {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  border: 1px solid #155e75;
+  border-radius: 4px;
+  background: #0b1220;
+  color: #67e8f9;
+  font: 700 10px/1.2 Consolas, monospace;
+}
+
+.state-pill.off {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.switch-row input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.switch-row input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.switch-row input:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.adblock-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.adblock-actions .button {
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.filter-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.rule-count,
+.update-summary {
+  color: var(--muted);
+  font: 10px/1.2 Consolas, monospace;
+}
+
+.rule-count {
+  text-align: left;
+}
+
+.update-summary {
+  text-align: right;
+}
+
+.status {
+  min-height: 20px;
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.status.error {
+  color: #fca5a5;
+}
+
+.status.ok {
+  color: #67e8f9;
+}
+
+footer {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+
+kbd {
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: Consolas, monospace;
+  font-size: 10px;
+}

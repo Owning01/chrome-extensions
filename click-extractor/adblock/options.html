@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Configuración del bloqueador | Adblock Extract</title>
+    <link rel="stylesheet" href="options.css">
+  </head>
+  <body>
+    <main class="options-shell">
+      <header class="page-header">
+        <div class="brand-block">
+          <img class="logo" src="assets/click-extract-logo-128.png" width="48" height="48" alt="">
+          <div>
+            <p class="eyebrow">CLICK EXTRACT</p>
+            <h1>Bloqueador de anuncios</h1>
+            <p class="subtitle">Red, trackers y filtros cosméticos con actualización local.</p>
+          </div>
+        </div>
+        <button id="update-filters" class="button button-primary" type="button">Actualizar listas</button>
+      </header>
+
+      <section class="status-band" aria-labelledby="status-title">
+        <div class="status-copy">
+          <div class="status-heading">
+            <span id="overall-state" class="state-label">Cargando</span>
+            <h2 id="status-title">Preparando el bloqueo</h2>
+          </div>
+          <p id="update-summary">Cargando la configuración guardada.</p>
+        </div>
+        <dl class="metrics" aria-label="Resumen del bloqueador">
+          <div>
+            <dt>Reglas de red</dt>
+            <dd id="network-count">0</dd>
+          </div>
+          <div>
+            <dt>Filtros cosméticos</dt>
+            <dd id="cosmetic-count">0</dd>
+          </div>
+          <div>
+            <dt>Listas activas</dt>
+            <dd id="source-count">0</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="settings-section" aria-labelledby="protection-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">PROTECCIÓN</p>
+            <h2 id="protection-title">Qué se bloquea</h2>
+          </div>
+          <p>Los cambios se aplican sin recargar la extensión.</p>
+        </div>
+
+        <div class="switch-list">
+          <label class="switch-row switch-row-master">
+            <span>
+              <strong>Bloqueador principal</strong>
+              <small>Pausa red y filtros cosméticos juntos.</small>
+            </span>
+            <input id="master-toggle" type="checkbox">
+          </label>
+          <label class="switch-row">
+            <span>
+              <strong>Redes publicitarias</strong>
+              <small>Dominios, scripts, imágenes y embeds de anuncios.</small>
+            </span>
+            <input type="checkbox" data-category="ads">
+          </label>
+          <label class="switch-row">
+            <span>
+              <strong>Trackers y privacidad</strong>
+              <small>Telemetría, píxeles y scripts de medición.</small>
+            </span>
+            <input type="checkbox" data-category="privacy">
+          </label>
+          <label class="switch-row">
+            <span>
+              <strong>Molestias y overlays</strong>
+              <small>Popups, bars, installers y elementos intrusivos.</small>
+            </span>
+            <input type="checkbox" data-category="annoyances">
+          </label>
+          <label class="switch-row">
+            <span>
+              <strong>Filtros cosméticos</strong>
+              <small>Colapsa huecos y oculta banners sin tocar el HTML.</small>
+            </span>
+            <input id="cosmetic-toggle" type="checkbox">
+          </label>
+          <label class="switch-row">
+            <span>
+              <strong>Actualización automática</strong>
+              <small>Revisa las listas dos veces por día cuando Chrome puede.</small>
+            </span>
+            <input id="auto-update-toggle" type="checkbox">
+          </label>
+        </div>
+      </section>
+
+      <section class="settings-section" aria-labelledby="sources-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">LISTAS</p>
+            <h2 id="sources-title">Fuentes de filtros</h2>
+          </div>
+          <p id="last-update">Sin fecha de actualización.</p>
+          <p>Actualizar contacta solo a los proveedores configurados. No envía páginas ni contenido seleccionado.</p>
+        </div>
+
+        <div id="source-list" class="source-list" aria-live="polite" aria-busy="true">
+          <p class="empty-state">Cargando fuentes.</p>
+        </div>
+
+        <form id="custom-source-form" class="custom-source-form">
+          <div class="form-heading">
+            <h3>Agregar una suscripción HTTPS</h3>
+            <p>La lista se limita a un subconjunto seguro de filtros de red y cosméticos.</p>
+          </div>
+          <div class="form-grid">
+            <label>
+              <span>Nombre</span>
+              <input id="source-title" name="title" type="text" maxlength="60" autocomplete="off" placeholder="Mi lista">
+            </label>
+            <label class="url-field">
+              <span>URL HTTPS</span>
+              <input id="source-url" name="url" type="url" required autocomplete="url" placeholder="https://example.com/filter.txt">
+            </label>
+            <label>
+              <span>Categoría</span>
+              <select id="source-category" name="category">
+                <option value="ads">Anuncios</option>
+                <option value="privacy">Privacidad</option>
+                <option value="annoyances">Molestias</option>
+              </select>
+            </label>
+            <button class="button button-quiet" type="submit">Agregar lista</button>
+          </div>
+          <p id="source-form-status" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="settings-section" aria-labelledby="allowlist-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">EXCEPCIONES</p>
+            <h2 id="allowlist-title">Sitios permitidos</h2>
+          </div>
+          <p>La pausa usa el host exacto y se aplica a red y cosméticos.</p>
+        </div>
+        <div id="allowlist-list" class="allowlist-list" aria-live="polite"></div>
+      </section>
+
+      <section class="settings-section diagnostics-section" aria-labelledby="diagnostics-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">DIAGNÓSTICO</p>
+            <h2 id="diagnostics-title">Estado local</h2>
+          </div>
+          <p>No incluye peticiones ni páginas visitadas.</p>
+        </div>
+        <dl class="diagnostic-grid">
+          <div>
+            <dt>Espacio usado</dt>
+            <dd id="storage-bytes">0 B</dd>
+          </div>
+          <div>
+            <dt>Última revisión</dt>
+            <dd id="last-attempt">Nunca</dd>
+          </div>
+          <div>
+            <dt>Resultado</dt>
+            <dd id="update-result">Sin datos</dd>
+          </div>
+          <div>
+            <dt>Versión de datos</dt>
+            <dd id="filter-version">0</dd>
+          </div>
+        </dl>
+        <details class="diagnostics-details">
+          <summary>Ver detalle del motor</summary>
+          <pre id="diagnostics-detail">Cargando diagnóstico.</pre>
+        </details>
+        <div class="danger-row">
+          <div>
+            <h3>Restablecer bloqueador</h3>
+            <p>Restaura las listas y preferencias integrado. No modifica el inspector.</p>
+          </div>
+          <button id="reset-filters" class="button button-danger" type="button">Restablecer</button>
+        </div>
+      </section>
+
+      <p id="page-status" class="page-status" role="status" aria-live="polite"></p>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

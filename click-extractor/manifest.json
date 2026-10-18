@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "Click Extract",
+  "version": "2.2.0",
+  "minimum_chrome_version": "120",
+  "description": "Inspecciona páginas y extrae elementos DOM con un clic: selector, medidas, estilos calculados y captura.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "clipboardWrite",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "assets/click-extract-logo-16.png",
+    "32": "assets/click-extract-logo-32.png",
+    "48": "assets/click-extract-logo-48.png",
+    "128": "assets/click-extract-logo-128.png"
+  },
+  "action": {
+    "default_title": "Click Extract",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "assets/click-extract-logo-16.png",
+      "32": "assets/click-extract-logo-32.png",
+      "48": "assets/click-extract-logo-48.png",
+      "128": "assets/click-extract-logo-128.png"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/click-extract-logo-32.png"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "use_dynamic_url": true
+    }
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "select-element": {
+      "suggested_key": {
+        "default": "Alt+Shift+E"
+      },
+      "description": "Seleccionar un elemento de la página"
+    }
+  }
+}

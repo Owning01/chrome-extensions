@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Descargador Multimedia</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">⬇</span><h1>Descargador</h1></div>
+  <span id="count" class="count">0</span>
+</header>
+
+<div class="toolbar">
+  <div class="filters" role="tablist">
+    <button data-f="all" class="active">Todos</button>
+    <button data-f="video">Videos</button>
+    <button data-f="image">Fotos</button>
+    <button data-f="audio">Audio</button>
+  </div>
+  <input id="q" type="search" placeholder="Filtrar por URL…" autocomplete="off">
+  <label class="mini"><input type="checkbox" id="hideSmall" checked> Ocultar íconos &lt;80px</label>
+</div>
+<div id="warn" class="warn" hidden></div>
+<section id="xbox" class="xbox" hidden>
+  <div class="xbox-top"><strong>X: post detectado</strong><span id="xstatus">Listo</span></div>
+  <button id="xdl" class="dl">⬇ Descargar video del post</button>
+  <div id="xlist" class="xlist"></div>
+</section>
+
+<main id="grid" class="grid"></main>
+<div id="empty" class="empty" hidden>
+  <p><strong>No encontré medios todavía.</strong></p>
+  <p>Reproducí el video o hacé scroll en la página. Después reabrí este panel.</p>
+</div>
+
+<footer>
+  <p class="note">HLS (.m3u8) y DASH (.mpd) descargan la lista, no el video final. Netflix/Spotify/YouTube usan DRM y no se pueden descargar.</p>
+  <button id="test" title="Prueba si la descarga funciona">Probar</button>
+  <button id="refresh">↻ Re-escanear</button>
+</footer>
+
+<script src="x-helpers.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

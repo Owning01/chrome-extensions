@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <title>Fixture de Adblock Extract</title>
+    <style>
+      body { margin: 0; padding: 48px; font: 18px/1.5 system-ui, sans-serif; background: #f5f7fb; color: #172033; }
+      main { max-width: 720px; margin: auto; }
+      .card { margin-top: 20px; padding: 24px; border: 1px solid #d8deea; border-radius: 12px; background: white; }
+      button { padding: 10px 16px; border: 0; border-radius: 6px; background: #0e7490; color: white; font: inherit; cursor: pointer; }
+      .story-shell { min-height: 280px; margin-top: 24px; background: repeating-linear-gradient(135deg, #f1f3f6 0, #f1f3f6 2px, #e4e7ec 2px, #e4e7ec 4px); }
+      .story-inner { min-height: 280px; }
+      .story-shell iframe { display: block; width: 100%; height: 280px; border: 0; }
+      .negative-block { min-height: 220px; margin-top: 24px; padding: 24px; background: #eef2f7; }
+      .fixture-remote-ad { min-height: 180px; margin-top: 24px; padding: 24px; background: #f8e4d4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Fixture de prueba</h1>
+      <p>Usá Adblock Extract sobre cualquiera de estos elementos.</p>
+      <section class="card" id="tarjeta">
+        <h2>Tarjeta de ejemplo</h2>
+        <p>Este texto se puede copiar sin abrir las herramientas de desarrollo.</p>
+        <button type="button">Botón de prueba</button>
+      </section>
+      <section id="story-region" class="story-shell">
+        <div class="story-inner">
+          <iframe src="https://doubleclick.net/fixture-ad" title="Advertisement"></iframe>
+        </div>
+      </section>
+      <section id="negative-free" class="ad-free negative-block">Contenido que no es publicidad.</section>
+      <section id="negative-gpt" class="gpt negative-block">Otro contenido legítimo.</section>
+      <section id="negative-sponsor" class="non-sponsored negative-block">Texto no patrocinado.</section>
+      <section id="negative-announcement" class="anuncio-importante negative-block">Anuncio importante, no publicitario.</section>
+      <section id="negative-domain-query" class="negative-block">
+        <iframe src="data:text/html,redirigir-a-doubleclick.net" title="Contenido"></iframe>
+      </section>
+      <section id="remote-filter-target" class="fixture-remote-ad">Anuncio de filtro remoto</section>
+    </main>
+  </body>
+</html>

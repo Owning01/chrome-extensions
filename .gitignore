@@ -1,0 +1,31 @@
+# Dependencias y entornos
+node_modules/
+dist/
+build/
+
+# Archivos de sistema y logs
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.spec
+venv/
+.env
+
+# Perfiles de navegadores y caches locales
+chrome-profile/
+.setup_lock
+data/images/
+data/*.log
+data/*.tmp
+GeneradorFotos/
+openher-mcp/
+
+# IDEs
+.vscode/
+.idea/

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'none'; script-src 'none'">
+    <title>CSP fixture</title>
+  </head>
+  <body>
+    <main>
+      <h1>Página con CSP restrictivo</h1>
+      <section id="remote-filter-target">Este bloque debe degradar sin romper el inspector</section>
+      <button id="normal-control" type="button">Control normal</button>
+    </main>
+  </body>
+</html>

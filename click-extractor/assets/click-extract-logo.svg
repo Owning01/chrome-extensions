@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Click Extract</title>
+  <desc id="desc">Un cursor seleccionando un bloque dentro de un marco cian</desc>
+  <rect x="12" y="12" width="104" height="104" rx="26" fill="#0b1220" stroke="#22d3ee" stroke-width="4"/>
+  <path d="M32 48V32h16M80 32h16v16M96 80v16H80M48 96H32V80" fill="none" stroke="#22d3ee" stroke-width="7" stroke-linecap="square"/>
+  <rect x="43" y="43" width="42" height="42" rx="8" fill="#fb923c"/>
+  <circle cx="64" cy="64" r="6" fill="#0b1220" opacity=".42"/>
+  <path d="M70 70 L101 101 L91 101 L99 112 L91 116 L83 105 L76 113 Z" fill="#e8eef7" stroke="#0b1220" stroke-width="3" stroke-linejoin="round"/>
+</svg>

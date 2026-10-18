@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Bloqueador de Pestañas",
+  "version": "1.0.0",
+  "description": "Bloquea que los sitios que elijas abran otras pestañas. Las cierra automáticamente y te mantiene en tu página.",
+  "permissions": ["tabs", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js", "autonext.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Bloqueador de Pestañas"
+  }
+}

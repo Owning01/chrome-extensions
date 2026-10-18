@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "Adblock Extract",
+  "version": "2.1.0",
+  "minimum_chrome_version": "120",
+  "description": "Bloquea anuncios con listas de filtros locales y actualizables, con cosméticos y colapso de publicidad.",
+  "permissions": [
+    "declarativeNetRequest",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://easylist.to/*",
+    "https://secure.fanboy.co.nz/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "assets/click-extract-logo-16.png",
+    "32": "assets/click-extract-logo-32.png",
+    "48": "assets/click-extract-logo-48.png",
+    "128": "assets/click-extract-logo-128.png"
+  },
+  "action": {
+    "default_title": "Adblock Extract",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "assets/click-extract-logo-16.png",
+      "32": "assets/click-extract-logo-32.png",
+      "48": "assets/click-extract-logo-48.png",
+      "128": "assets/click-extract-logo-128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "filters.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Click Extract · Preferencias</title>
+    <link rel="stylesheet" href="options.css">
+  </head>
+  <body>
+    <main class="options-shell">
+      <header class="options-header">
+        <img class="logo" src="assets/click-extract-logo-128.png" width="44" height="44" alt="">
+        <div>
+          <p class="section-label">PREFERENCIAS</p>
+          <h1>Click Extract</h1>
+          <p class="options-subtitle">Inspección y extracción de elementos. El bloqueo de anuncios se configura por separado, en su propia extensión.</p>
+        </div>
+      </header>
+
+      <section class="options-section" aria-labelledby="panel-side-title">
+        <div class="section-heading">
+          <h2 id="panel-side-title">Panel de inspección</h2>
+          <p>Dónde se dibuja el panel con los datos del elemento seleccionado.</p>
+        </div>
+        <div class="choice-row" role="radiogroup" aria-labelledby="panel-side-title">
+          <label class="choice">
+            <input type="radio" name="panel-side" value="right">
+            <span>Derecha</span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="panel-side" value="left">
+            <span>Izquierda</span>
+          </label>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="options-section" aria-labelledby="remember-title">
+        <div class="section-heading">
+          <h2 id="remember-title">Memoria de ocultaciones</h2>
+          <p>Si la activás, lo que ocultes en un sitio se vuelve a ocultar solo al visitarlo de nuevo. Apagada por defecto: sin tu permiso no se guarda nada.</p>
+        </div>
+        <label class="choice">
+          <input type="checkbox" id="remember-hidden">
+          <span>Recordar lo ocultado en cada sitio</span>
+        </label>
+      </section>
+
+      <footer class="options-footer">
+        Atajo de inspección: <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd>
+      </footer>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

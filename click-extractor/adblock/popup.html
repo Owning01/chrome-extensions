@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Adblock Extract</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="popup-shell">
+      <header class="popup-header">
+        <img class="logo" src="assets/click-extract-logo-128.png" width="40" height="40" alt="">
+        <div>
+          <h1>Adblock Extract</h1>
+          <p>Inspección rápida de páginas</p>
+        </div>
+      </header>
+
+      <p class="intro">Hacé clic sobre cualquier elemento para copiarlo, verlo o ocultarlo sin abrir DevTools.</p>
+
+      <div class="actions">
+        <button id="inspect" class="button button-primary" type="button">Inspeccionar y copiar</button>
+        <button id="hide" class="button button-warm" type="button">Ocultar con un clic</button>
+        <button id="undo" class="button button-quiet" type="button">Deshacer ocultación</button>
+      </div>
+
+      <section class="adblock-panel" aria-labelledby="adblock-title">
+        <div class="adblock-heading">
+          <div>
+            <p class="section-label">BLOQUEO DE ANUNCIOS</p>
+            <h2 id="adblock-title">Filtros de red y cosméticos</h2>
+          </div>
+          <span id="adblock-state" class="state-pill">Activo</span>
+        </div>
+        <label class="switch-row">
+          <input id="adblock-toggle" type="checkbox">
+          <span>Bloquear peticiones de anuncios</span>
+        </label>
+        <label class="switch-row">
+          <input id="cosmetic-toggle" type="checkbox">
+          <span>Ocultar banners y espacios publicitarios</span>
+        </label>
+        <div class="adblock-actions">
+          <button id="adblock-site" class="button button-quiet" type="button">Pausar en este sitio</button>
+          <button id="manage-filters" class="button button-quiet" type="button">Administrar listas</button>
+        </div>
+        <div class="filter-summary">
+          <span id="adblock-rules" class="rule-count"></span>
+          <span id="adblock-update" class="update-summary"></span>
+        </div>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <footer>Atajo: <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd></footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

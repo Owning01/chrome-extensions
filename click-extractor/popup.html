@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Click Extract</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="popup-shell">
+      <header class="popup-header">
+        <img class="logo" src="assets/click-extract-logo-128.png" width="40" height="40" alt="">
+        <div>
+          <h1>Click Extract</h1>
+          <p>Inspección rápida de páginas</p>
+        </div>
+      </header>
+
+      <p class="intro">Hacé clic sobre cualquier elemento para copiarlo, verlo u ocultarlo sin abrir DevTools.</p>
+
+      <div class="actions">
+        <button id="inspect" class="button button-primary" type="button">Inspeccionar y copiar</button>
+        <button id="hide" class="button button-warm" type="button">Ocultar con un clic</button>
+        <button id="undo" class="button button-quiet" type="button">Deshacer ocultación</button>
+        <button id="options" class="button button-quiet" type="button">Preferencias</button>
+      </div>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <footer>Atajo: <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd></footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

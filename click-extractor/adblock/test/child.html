@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <title>Iframe de terceros</title>
+  </head>
+  <body>
+    <p>Este iframe dispara una petición a un dominio publicitario real.</p>
+    <script>
+      window.addEventListener('load', function () {
+        var image = new Image();
+        image.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?ce=' + Math.random();
+        document.body.appendChild(image);
+      });
+    </script>
+  </body>
+</html>

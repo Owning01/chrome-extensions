@@ -1,0 +1,22 @@
+[Adblock Plus 2.0]
+! Title: Adblock Extract Test Filter
+! Version: 202609240001
+! Last modified: Thu, 24 Sep 2026 20:00:00 UTC
+! Fixture for parser and service-worker integration tests.
+||ads.fixture.example^
+/tracking/pixel.gif$image,third-party
+@@||safe.ads.fixture.example^
+/popup.js$script,domain=trusted.example|~excluded.example
+||tracker.example^$xmlhttprequest,domain=site.example
+##.fixture-network-ad
+example.com##.fixture-domain-ad
+example.com,other.example##.fixture-multi-ad
+##.fixture-safe-keep
+##.fixture-unsafe{color:red}
+example.com#@#.fixture-exception
+##html
+##body.fixture-global
+##.fixture-not-parentheses:not(.allowed)
+!#if adguard
+##.fixture-disabled
+!#endif

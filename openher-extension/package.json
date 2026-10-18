@@ -1,0 +1,14 @@
+{
+  "name": "openher-extension",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "Deja que un agente de OpenCode maneje la pagina que estas mirando: leer, modificar CSS y HTML, clics y navegacion. Local: nada sale de la maquina.",
+  "scripts": {
+    "icons": "node scripts/make-icons.mjs",
+    "check": "node scripts/check.mjs",
+    "badge:fixture": "node scripts/extract-badge-fn.mjs",
+    "preview:build": "node scripts/make-preview.mjs",
+    "preview": "node scripts/make-preview.mjs && node scripts/serve-preview.mjs"
+  }
+}

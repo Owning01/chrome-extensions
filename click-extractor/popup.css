@@ -1,0 +1,134 @@
+/* Click Extract - estilos del popup (solo el inspector).
+ * El bloqueador tiene su propio popup y su propia hoja (adblock/popup.css). Aca se conservan
+ * el diseno original del inspector y sus tres acciones mas Preferencias.
+ */
+:root {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --surface: #111c2e;
+  --line: #24344b;
+  --text: #e8eef7;
+  --muted: #93a5bd;
+  --cyan: #22d3ee;
+  --orange: #fb923c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 320px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+}
+
+button {
+  font: inherit;
+  outline-offset: 3px;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--cyan);
+}
+
+.popup-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.popup-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.popup-header .logo {
+  border-radius: 9px;
+  flex: none;
+}
+
+.popup-header h1 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.popup-header p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+}
+
+.button {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--cyan);
+}
+
+.button-primary {
+  border-color: var(--cyan);
+  background: rgba(34, 211, 238, 0.12);
+}
+
+.button-warm {
+  border-color: var(--orange);
+  background: rgba(251, 146, 60, 0.12);
+}
+
+.button-quiet {
+  background: transparent;
+  font-weight: 500;
+}
+
+.status {
+  min-height: 18px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.status.error {
+  color: #fca5a5;
+}
+
+footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+footer kbd {
+  padding: 2px 5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 11px;
+}
