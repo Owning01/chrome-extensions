@@ -49,3 +49,30 @@
   anteriores, y el ícono de la app): el orden del DOM no es fiable porque la lista
   del chat es virtualizada. Ahora la espera le pasa a la captura las URLs nuevas que
   ya detectó, y la captura va por esas.
+
+## 2026-10-19 — Auditoría de rastro (¿deja algo baneable?)
+
+- **Qué se midió**: con un espía de eventos en el mundo de la página (lo que ve el
+  sitio) y el perfil real abierto. Resultado: **el navegador está limpio**
+  (`webdriver:false`, plugins 5, WebGL real, `window.chrome.runtime` undefined
+  porque la extensión va en un mundo aislado, **0 restos** nuestros en la página).
+- **Se encontró un rastro real**: al escribir, la página veía el texto entero en
+  un solo `beforeinput`/`input` y **ningún keydown/keyup**. Los eventos eran
+  reales (los genera el API debugger) pero la forma no era ni tecleo ni pegado.
+  **Arreglado**: ahora se escribe tecla por tecla (`keydown`+`keyup` por carácter,
+  con su `key` y una pausa irregular de 14-60 ms); `insertText` queda de respaldo.
+  Medido después: 53 keydown + 53 keyup + 52 beforeinput/input + 2 clics reales y
+  **cero eventos sintéticos**.
+- **Rastro visible (no detectable por el sitio)**: la barrita "se está depurando este
+  navegador" del API debugger, en la pestaña de Flow, mientras corre una tarea.
+- **Clics sintéticos**: el panel de ajustes se abre y se cambia con `.click()` de
+  código (`isTrusted=false`). Por eso existe `--sin-panel`: la proporción va solo
+  en el prompt y no se toca nada del panel.
+- **Rastro de cuenta (el que más pesa)**: el volumen. Hoy se hicieron ~25
+  generaciones en 2 h de prueba. El puente ahora tope a **20 por hora** (Flow
+  acepta 40) y un pedido a la vez.
+- **Bug de paso**: la sesión CDP podía quedar **muerta** si la pestaña se recargaba
+  (el contexto ya no existía) y `cdpAbrir` la devolvía sin comprobar: el `EVAL` no
+  respondía y la escritura fallaba. Ahora `cdpAbrir` la verifica y la vuelve a tomar.
+- **Pendiente**: el modelo nunca cambia (la app siempre usa Nano Banana 2.1 en modo
+  Agente) y el panel no es de fiar; el prompt es el canal que el agente lee.

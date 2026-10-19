@@ -56,7 +56,9 @@ configure()
 
 # --- Límites de uso: evitan ráfagas que parezcan robot y protegen la cuenta ---
 MIN_GAP_SEC = float(os.environ.get("GB_MIN_GAP", "30"))
-MAX_PER_HOUR = int(os.environ.get("GB_MAX_PER_HOUR", "40"))
+# Tope por hora. Flow acepta 40, pero un humano no llega a 20: bajar el tope
+# es la forma mas barata de que el patron de uso no parezca una maquina.
+MAX_PER_HOUR = int(os.environ.get("GB_MAX_PER_HOUR", "20"))
 _gen_times: list = []
 
 DEFAULT_DOWNLOADS = Path(os.path.expanduser("~")) / "Downloads"
@@ -861,6 +863,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                         if comando_prompt != prompt:
                             command["prompt"] = comando_prompt
                             state["pending"][tid]["prompt"] = comando_prompt[:2000]
+                if body.get("no_panel") or body.get("sin_panel"):
+                    command["noPanel"] = True
                 if body.get("quality") or body.get("calidad"):
                     command["quality"] = str(body.get("quality") or body.get("calidad"))
                 # Imagen para editar: puede venir como id de /images o como ruta

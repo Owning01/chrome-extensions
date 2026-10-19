@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 43;
+const CODE_VERSION = 46;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -510,7 +510,17 @@ async function cdpSend(tabId, method, params) {
 let cdpSesion = null;
 
 async function cdpAbrir(tabId) {
-  if (cdpSesion && cdpSesion.tabId === tabId) return { ok: true, yaAbierto: true, ...cdpSesion };
+  if (cdpSesion && cdpSesion.tabId === tabId) {
+    // La sesion puede estar MUERTA: si la pestana se recargo, el contexto que
+    // se creo ya no existe y todo comando responde "Cannot find context". Se
+    // comprueba con una llamada barata y, si falla, se vuelve a tomar.
+    const vivo = await cdpSend(tabId, "Runtime.evaluate", { expression: "1", returnByValue: true })
+      .then(() => true)
+      .catch(() => false);
+    if (vivo) return { ok: true, yaAbierto: true, ...cdpSesion };
+    pushLog("task", "La sesion del teclado estaba caduca (la pestana se recargo): la vuelvo a tomar.");
+    await cdpCerrar();
+  }
   if (cdpSesion) await cdpCerrar();
   const att = await conTiempo(chrome.debugger.attach({ tabId }, "1.3").then(() => ({ ok: true })).catch((e) => ({ ok: false, error: (e && e.message) || String(e) })), 8000, "attach");
   if (!att || !att.ok) {
@@ -725,16 +735,22 @@ async function flowWritePrompt(tabId, texto) {
     await enfocar();
     await limpiarSiHaceFalta();
     return await withDebugger(tabId, async () => {
+      // Con la 'key' puesta y una pausa irregular: la pagina ve un tecleo
+      // (keydown+keyup por caracter, con su key), no un texto que aparece de
+      // golpe. 'key' vacia o pausas de 1 ms delatan la maquina.
       for (const ch of String(texto || "")) {
-        await cdpSend(tabId, "Input.dispatchKeyEvent", { type: "keyDown", text: ch, unmodifiedText: ch });
-        await cdpSend(tabId, "Input.dispatchKeyEvent", { type: "keyUp" });
-        await new Promise((r) => setTimeout(r, 1));
+        await cdpSend(tabId, "Input.dispatchKeyEvent", { type: "keyDown", text: ch, unmodifiedText: ch, key: ch });
+        await cdpSend(tabId, "Input.dispatchKeyEvent", { type: "keyUp", key: ch });
+        await new Promise((r) => setTimeout(r, 14 + Math.floor(Math.random() * 46)));
       }
       return { ok: true };
     });
   };
 
-  for (const [via, escribir, espera] of [["insertText", escribirDeUna, 1200], ["tecla por tecla", escribirConTeclas, 3000]]) {
+  // El tecleo va PRIMERO: es la forma que ve la pagina y la que no delata. El
+  // insertText queda de respaldo (mas rapido, pero la pagina ve el texto entero
+  // en un solo evento y ningun keydown: la forma de un pegado que no existe).
+  for (const [via, escribir, espera] of [["tecla por tecla", escribirConTeclas, 4000], ["insertText", escribirDeUna, 1200]]) {
     const r = await escribir();
     const leido = await verificar(espera);
     intentos.push({ via, ok: r.ok, error: r.error || null, entro: leido.ok, texto: leido.texto, botonHabilitado: leido.habilitado });
@@ -1163,7 +1179,11 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
     const urlsAntes = (st0 && st0.state && st0.state.urls) || [];
     const tarjetasAntes = (st0 && st0.state && st0.state.tarjetas) || [];
     const panelAntes = (st0 && st0.state && st0.state.panelInicio) || "";
-    const aj = await aplicarAjustes(tab.id, msg);
+    // Modo sin panel: no se toca el panel de ajustes (sus clics son SINTETICOS y
+    // la pagina los ve). La proporcion llega solo por el prompt.
+    const aj = msg.noPanel
+      ? { avisos: [], salteado: true, soloPrompt: true }
+      : await aplicarAjustes(tab.id, msg);
     avisos.push(...aj.avisos);
     marcar("ajustes", tFase); tFase = Date.now();
 

@@ -121,6 +121,8 @@ def main() -> int:
     ap.add_argument("--modelo", default="Nano Banana Pro",
                     help="Nano Banana Pro | Nano Banana 2.1 | Nano Banana 2 Lite")
     ap.add_argument("--aspecto", default="16:9", help="16:9 | 4:3 | 1:1 | 3:4 | 9:16")
+    ap.add_argument("--sin-panel", action="store_true",
+                        help="no toca el panel de ajustes (deja cero clics sinteticos en la pagina)")
     ap.add_argument("--sin-aspecto-en-prompt", action="store_false", dest="aspecto_en_prompt",
                         default=True,
                         help="no agrega la proporcion al prompt (Flow la toma mejor asi)")
@@ -144,6 +146,7 @@ def main() -> int:
         "model": args.modelo,
         "aspect": args.aspecto,
     "aspecto_en_prompt": args.aspecto_en_prompt,
+    "no_panel": args.sin_panel,
         "quality": args.calidad.lower(),
         "wait_seconds": args.espera,
     })
