@@ -736,6 +736,28 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         self._json(404, {"ok": False, "error": "ruta desconocida", "paths": ["/health", "/generate", "/tasks", "/result", "/images", "/image"]})
 
+    def _flow_cmd(self, path: str, cmd: dict) -> None:
+        """Manda un comando a la extensión y devuelve el id para consultar /result."""
+        if not state["ws_connected"]:
+            self._json(503, {"ok": False, "error": "la extensión no está conectada"})
+            return
+        tid = new_id("fx")
+        with lock:
+            state["pending"][tid] = {"id": tid, "engine": "flow", "status": "trabajando",
+                                    "prompt": path, "created": time.time()}
+            state["order"].append(tid)
+        cmd = dict(cmd)
+        cmd["id"] = tid
+        try:
+            fut = asyncio.run_coroutine_threadsafe(send_command(cmd), LOOP)
+            fut.result(timeout=10)
+        except Exception as exc:
+            with lock:
+                state["pending"].pop(tid, None)
+            self._json(503, {"ok": False, "error": f"extensión no disponible: {exc}"})
+            return
+        self._json(200, {"ok": True, "id": tid, "note": "consultá /result?id=" + tid})
+
     def do_POST(self) -> None:  # noqa: N802
         ajeno = self._origen_ajeno()
         if ajeno:
@@ -868,6 +890,32 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
             _keepalive_activo = True
             self._json(504, {"ok": False, "error": "la extensión no volvió en 5 minutos"})
+            return
+
+        if path == "/flow/cmd":
+            body = self._read_json()
+            if str(body.get("kind") or "") == "EVAL":
+                if not token_ok(self):
+                    self._json(403, {"ok": False, "error": "EVAL pide el token de control (data/token.txt)"})
+                    return
+                self._flow_cmd(path, {"type": "flow-eval", "codigo": body.get("codigo")})
+                return
+            clase = {k: v for k, v in body.items() if k not in ("token",)}
+            if not clase.get("kind"):
+                self._json(400, {"ok": False, "error": "falta 'kind'"})
+                return
+            self._flow_cmd(path, {"type": "flow-cmd", **clase})
+            return
+
+        if path in ("/flow/dump", "/flow/menu", "/flow/abrir"):
+            body = self._read_json()
+            if path == "/flow/abrir":
+                self._flow_cmd(path, {"type": "flow-abrir", "url": body.get("url")})
+                return
+            if path == "/flow/menu":
+                self._flow_cmd(path, {"type": "flow-menu"})
+                return
+            self._flow_cmd(path, {"type": "flow-dump"})
             return
 
         if path == "/flow/inspect":

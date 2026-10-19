@@ -3,7 +3,7 @@
    Flow ignora los eventos sintéticos. Acá solo se lee estado y se capturan imágenes. */
 (() => {
   "use strict";
-  const FLOW_SCRIPT_VERSION = 27;
+  const FLOW_SCRIPT_VERSION = 36;
   // Si ya está cargada la versión correcta, no hago nada.
   if (window.__flowbridgeVersion === FLOW_SCRIPT_VERSION) return;
   window.__flowbridgeVersion = FLOW_SCRIPT_VERSION;
@@ -62,9 +62,15 @@
 
   // Las que se pueden capturar. Si el tamaño no se conoce (0) se deja pasar: el
   // archivo se baja igual por red, que no depende de que la pestaña se vea.
+  // Las imagenes ORDENADAS de la mas nueva a la mas vieja.
+  // El orden del DOM no sirve: medido, la imagen de 9:16 estaba PRIMERA y la
+  // vieja detras, y como la captura se llevaba las ultimas entregaba el
+  // archivo viejo (33 KB identico al anterior). Lo que no falla es el
+  // <flow-batch-info>: es el bloque de metadatos (modelo y proporcion) de CADA
+  // tanda, y el ultimo es el nuevo.
   function flowImages() {
     const out = [];
-    document.querySelectorAll("img").forEach((i) => {
+    const agregar = (i) => {
       const src = i.currentSrc || i.src || "";
       if (!/flow-content\.google|flow\.google\.com\/asb|lh3\.googleusercontent|googleusercontent/.test(src)) return;
       const nat = i.naturalWidth || 0;
@@ -73,7 +79,10 @@
       if (nat === 0 && r.width > 1 && r.height > 1 && r.width < 120 && r.height < 120) return;
       if (out.some((o) => o.url === src)) return;
       out.push({ url: src, w: nat, h: i.naturalHeight || 0 });
-    });
+    };
+    const lotes = [...document.querySelectorAll("flow-batch-info")];
+    for (let k = lotes.length - 1; k >= 0; k--) lotes[k].querySelectorAll("img").forEach(agregar);
+    document.querySelectorAll("img").forEach(agregar);
     return out;
   }
 
@@ -108,7 +117,7 @@
   async function huellaUltima() {
     const found = flowImages();
     if (!found.length) return { ok: false, error: "no hay imágenes para medir" };
-    const url = found[found.length - 1].url;
+    const url = found[0].url;
     try {
       const res = await fetchAsset(url);
       if (!res.ok) return { ok: false, error: "HTTP " + res.status, url };
@@ -141,7 +150,8 @@
     const found = flowImages();
     if (!found.length) return { ok: false, error: "no encontré imágenes en el proyecto", images: [] };
     const images = [];
-    for (const f of found.slice(-max)) {
+    // found viene de la mas nueva a la mas vieja: se toman las primeras.
+    for (const f of found.slice(0, max)) {
       try {
         const urlFinal = ajustarResolucion(f.url, calidad);
         const { mime, base64 } = await toBase64(urlFinal);
@@ -180,11 +190,9 @@
   }
 
   // --- Ajustes: modelo y relación de aspecto ---
-  function openGenSettings() {
-    const t = btn("Activador de ajustes");
-    if (t) t.click();
-    return !!t;
-  }
+  // (el panel se abre y se cierra dentro de aplicarAjustesEnPagina: hay que
+  //  esperar a que aparezcan los radios, y el cierre tiene que的中 ir con Escape
+  //  y con el clic, porque si queda abierto tapa el botón de enviar)
 
   // Cierra el panel de ajustes. OJO: es el mismo botón que lo abre (alterna), así
   // que primero se comprueba que haya algo abierto. Si no, el clic lo ABRÍA y su
@@ -212,60 +220,178 @@
     return { hay: !dentro, quien: dentro ? null : String(el.getAttribute?.("class") || el.tagName || "").slice(0, 70) };
   }
 
-  function closeGenSettings() {
-    if (!overlayAbierto()) return { ok: true, yaCerrado: true };
+  // --- Ajustes de generacion: modelo y proporcion --------------------------------
+  // El panel es <flow-prompt-box-settings class="settings-content-overlay">:
+  //   PROPORCION: botones [role=radio] (mat-button-toggle-button) con
+  //     <mat-icon>crop_16_9</mat-icon> y <span class="toggle-text">16:9</span>.
+  //     Hay cinco: 16:9, 4:3, 1:1, 3:4, 9:16. El activo: aria-checked="true".
+  //   MODELO: el desplegable .model-select-trigger-content (🍌 Nano Banana Pro)
+  //     que abre un menu con menuitems (Nano Banana Pro, 2 Lite, 2.1).
+  function radioProporcion() {
+    return [...document.querySelectorAll('[role="radio"]')].filter((r) => {
+      const ic = r.querySelector("mat-icon");
+      return !!ic && /crop_/.test(ic.textContent || "");
+    });
+  }
+
+  function listaProporciones() {
+    return radioProporcion().map((r) => {
+      const ic = r.querySelector("mat-icon");
+      const tx = r.querySelector(".toggle-text");
+      return {
+        token: (ic ? ic.textContent : "").trim(),
+        etiqueta: (tx ? tx.textContent : "").replace(/\s+/g, " ").trim(),
+        sel: r.getAttribute("aria-checked") === "true",
+      };
+    });
+  }
+
+  function modeloActual() {
+    const t = document.querySelector(".model-select-trigger-content");
+    if (!t) return "";
+    // El texto del elemento incluye el mat-icon ("arrow_drop_down"): se saca.
+    const copia = t.cloneNode(true);
+    copia.querySelectorAll("mat-icon").forEach((i) => i.remove());
+    return (copia.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  // "9:16", "9x16" y "crop_9_16" son la misma proporcion.
+  function normProporcion(v) {
+    const s = String(v || "").trim().toLowerCase();
+    const m = s.match(/crop_(\d+)_(\d+)/);
+    if (m) return m[1] + ":" + m[2];
+    const n = s.match(/(\d+)\s*[:x\u00d7/]\s*(\d+)/);
+    return n ? n[1] + ":" + n[2] : s;
+  }
+
+  // Abre el panel de ajustes. Con la caja vacia el boton esta `hidden`, pero un
+  // .click() de codigo lo abre igual. Se espera a que aparezcan los radios: la
+  // primera vez tardo mas de 800 ms y por eso el codigo viejo nunca los encontraba.
+  async function abrirPanelAjustes() {
+    const b = [...document.querySelectorAll("button,[role='button']")]
+      .find((x) => /activador de ajustes/i.test(x.getAttribute("aria-label") || ""));
+    if (!b) return { ok: false, error: "no encontré el botón de ajustes" };
+    for (let i = 0; i < 12; i++) {
+      if (radioProporcion().length) return { ok: true };
+      try { b.click(); } catch { /* sigue */ }
+      await sleep(350);
+    }
+    return { ok: radioProporcion().length > 0, error: "el panel de ajustes no abrió" };
+  }
+
+  function cerrarPanelAjustes() {
     try {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true }));
     } catch { /* sigue */ }
-    const t = btn("Activador de ajustes");
-    if (t) { try { t.click(); } catch { /* sigue */ } }
-    return { ok: true };
+    const b = [...document.querySelectorAll("button,[role='button']")]
+      .find((x) => /activador de ajustes/i.test(x.getAttribute("aria-label") || ""));
+    if (b) { try { b.click(); } catch { /* sigue */ } }
   }
 
-  async function setModel(name) {
-    const c = composer();
-    if (c) c.focus();
-    if (!openGenSettings()) return { ok: false, error: "no pude abrir los ajustes de generación" };
+  // Aplica modelo y proporcion con UNA sola apertura del panel, y solo toca lo
+  // que de verdad difiere de lo que ya esta puesto.
+  async function aplicarAjustesEnPagina(modelo, aspecto) {
+    const avisos = [];
+    const abierto = await abrirPanelAjustes();
+    if (!abierto.ok) return { ok: false, error: abierto.error || "no se pudo abrir el panel de ajustes", avisos };
     try {
-      await sleep(700);
-      const trigger = btn("Seleccionar familia de modelos");
-      if (!trigger) return { ok: false, error: "no encontré el selector de modelos" };
-      trigger.click();
-      await sleep(700);
-      const items = [...document.querySelectorAll('[role="menuitem"],mat-option,[role="option"]')].filter(vis);
-      const wanted = items.find((i) => (i.innerText || "").toLowerCase().includes(String(name).toLowerCase()));
-      if (!wanted) {
-        return { ok: false, error: "no encontré el modelo " + name, disponibles: items.map((i) => (i.innerText || "").trim()).slice(0, 12) };
+      const propsAntes = listaProporciones();
+      const aspectAntes = (propsAntes.find((p) => p.sel) || {}).etiqueta || null;
+      const modeloAntes = modeloActual();
+
+      let aspectDespues = aspectAntes;
+      if (aspecto) {
+        const quiero = normProporcion(aspecto);
+        const els = radioProporcion();
+        const idx = propsAntes.findIndex(
+          (p) => normProporcion(p.etiqueta) === quiero || normProporcion(p.token) === quiero
+        );
+        if (idx < 0) {
+          avisos.push(
+            "proporción " + aspecto + " no está disponible (hay: " +
+            propsAntes.map((p) => p.etiqueta).join(", ") + ")"
+          );
+        } else if (!propsAntes[idx].sel) {
+          els[idx].click();
+          await sleep(600);
+          aspectDespues = (listaProporciones().find((p) => p.sel) || {}).etiqueta || aspectAntes;
+        }
       }
-      wanted.click();
-      await sleep(400);
-      return { ok: true, model: (wanted.innerText || "").trim() };
+
+      let modeloDespues = modeloAntes;
+      if (modelo) {
+        const quiero = String(modelo).trim().toLowerCase();
+        if (!modeloAntes.toLowerCase().includes(quiero)) {
+          const trig = document.querySelector(".model-select-trigger-content");
+          if (!trig) {
+            avisos.push("no encontré el desplegable del modelo");
+          } else {
+            trig.click();
+            await sleep(900);
+            const items = [...document.querySelectorAll('[role="menuitem"],mat-option,[role="option"]')].filter(vis);
+            const destino = items.find((i) => (i.textContent || "").replace(/\s+/g, " ").trim().toLowerCase().includes(quiero));
+            if (!destino) {
+              avisos.push(
+                "modelo " + modelo + " no está disponible (hay: " +
+                items.map((i) => (i.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 6).join(", ") + ")"
+              );
+            } else {
+              destino.click();
+              // El modelo NO se asienta al instante: medido, se aplico "Nano Banana
+              // Pro" y un segundo despues la tanda salio con "Nano Banana 2.1".
+              await sleep(2000);
+              modeloDespues = modeloActual() || (destino.textContent || "").replace(/\s+/g, " ").trim();
+            }
+          }
+        }
+      }
+
+      const propsDespues = listaProporciones();
+      return {
+        ok: avisos.length === 0,
+        avisos,
+        aspecto: aspectDespues,
+        modelo: modeloDespues,
+        aspectoAntes: aspectAntes,
+        modeloAntes,
+        proporciones: propsDespues.map((p) => p.etiqueta),
+        cambioAspecto: aspectDespues !== aspectAntes,
+        cambioModelo: modeloDespues !== modeloAntes,
+      };
     } finally {
-      closeGenSettings();   // pase lo que pase, el panel se cierra
+      cerrarPanelAjustes();
       await sleep(250);
-      if (c) c.focus();
     }
   }
 
   async function setAspect(ratio) {
-    const c = composer();
-    if (c) c.focus();
-    if (!openGenSettings()) return { ok: false, error: "no pude abrir los ajustes de generación" };
-    try {
-      await sleep(800);
-      const radios = [...document.querySelectorAll('[role="radio"]')].filter(vis);
-      const wanted = radios.find((r) => (r.innerText || "").includes(ratio));
-      if (!wanted) {
-        return { ok: false, error: "no encontré la relación " + ratio, disponibles: radios.map((r) => (r.innerText || "").trim()).slice(0, 12) };
+    const r = await aplicarAjustesEnPagina(null, ratio);
+    return { ok: r.ok, aspect: r.aspecto, error: (r.avisos || []).join("; ") || r.error, proporciones: r.proporciones };
+  }
+
+  async function setModel(name) {
+    const r = await aplicarAjustesEnPagina(name, null);
+    return { ok: r.ok, model: r.modelo, error: (r.avisos || []).join("; ") || r.error };
+  }
+
+  // Que modelo y que proporcion USO de verdad el ultimo lote: sale de los
+  // metadatos de la imagen (flow-batch-info .metadata-row -> "🍌 Nano Banana 2.1"
+  // y "1:1"). Sirve para confirmar que lo que pedimos fue lo que se genero.
+  function ultimoLote() {
+    const filas = [...document.querySelectorAll("flow-batch-info .metadata-row")]
+      .map((r) => (r.innerText || r.textContent || "").replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+    for (let i = filas.length - 1; i >= 0; i--) {
+      const a = filas[i].match(/(\d+):(\d+)/);
+      if (a) {
+        return {
+          modelo: filas[i].replace(a[0], "").replace(/🍌/, "").trim() || null,
+          aspecto: a[0],
+          filas,
+        };
       }
-      wanted.click();
-      await sleep(300);
-      return { ok: true, aspect: ratio };
-    } finally {
-      closeGenSettings();   // sin esto el overlay tapa el botón de enviar
-      await sleep(250);
-      if (c) c.focus();
     }
+    return { modelo: null, aspecto: null, filas };
   }
 
   // El modelo que se va a usar está en el chip del composer ("🍌 Nano Banana Pro",
@@ -275,6 +401,124 @@
     const b = [...document.querySelectorAll("button,[role='button']")]
       .find((x) => /banana|nano|imagen\s*\d|veo\s*\d/i.test(x.textContent || ""));
     return b ? (b.textContent || "").replace(/\s+/g, " ").trim() : "";
+  }
+
+  // Los PARAMETROS del composer estan todos en el chip, pero con el token interno
+  // de Flow: la proporcion es "crop_16_9" y no "16:9", y la cantidad es "x1".
+  // Leerlos asi permite saltear el panel de ajustes (que cuesta 7-12 s y roba el
+  // foco) y saber si hay que abrirlo.
+  function parametrosDelComposer() {
+    const modelo = [...document.querySelectorAll("button,[role='button']")]
+      .find((x) => /banana|nano|veo\s*\d|imagen\s*\d/i.test(x.textContent || ""));
+    if (!modelo) return { ok: false, error: "no encontré el chip del composer" };
+    // El chip son varios botones pegados (modelo, proporcion, cantidad): se sube
+    // hasta el contenedor que los agrupa.
+    let caja = modelo;
+    for (let i = 0; i < 4 && caja.parentElement; i++) {
+      caja = caja.parentElement;
+      const n = caja.querySelectorAll("button,[role='button']").length;
+      if (n >= 2 && n <= 12) break;
+    }
+    const botones = [...caja.querySelectorAll("button,[role='button']")]
+      .map((b) => ({
+        texto: (b.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60),
+        aria: b.getAttribute("aria-label") || "",
+      }))
+      .filter((b) => b.texto || b.aria);
+    const todo = botones.map((b) => b.texto).join(" ");
+    const m = todo.match(/crop_(\d+)_(\d+)/);
+    const c = todo.match(/\bx(\d+)\b/);
+    return {
+      ok: true,
+      modelo: (modelo.textContent || "").replace(/\s+/g, " ").trim(),
+      aspecto: m ? m[1] + ":" + m[2] : null,
+      tokenAspecto: m ? m[0] : null,
+      cantidad: c ? Number(c[1]) : null,
+      botones,
+    };
+  }
+
+  // Vuelca lo que hay en la pagina: sirve para ver la UI real de Flow (el chip,
+  // los menus, los enlaces a los proyectos) sin tocar la pantalla del usuario.
+  function dumpFlow() {
+    const enlaces = [...document.querySelectorAll("a[href]")]
+      .map((a) => ({ t: (a.innerText || a.textContent || "").replace(/\s+/g, " ").trim().slice(0, 70), href: a.getAttribute("href") }))
+      .filter((x) => x.t)
+      .slice(0, 80);
+    const c = composer();
+    return {
+      ok: true,
+      url: location.href,
+      titulo: document.title,
+      parametros: parametrosDelComposer(),
+      enlaces,
+      toolbar: c ? (c.parentElement ? c.parentElement.parentElement : c).outerHTML.slice(0, 40000) : null,
+      html: document.body ? document.body.innerHTML.slice(0, 150000) : "",
+    };
+  }
+
+  // Hace clic en el boton de la PROPORCION y lista lo que aparece: asi se
+  // descubre de verdad como se elige 1:1, 9:16, etc.
+  // El boton de los PARAMETROS. En modo Agente es el "Ajustes" de la barra inferior:
+  // el "Activador de ajustes" existe pero queda `hidden` mientras la caja esta
+  // vacia, y por eso el panel nunca abria.
+  function botonAjustes() {
+    const todos = [...document.querySelectorAll("button,[role='button']")];
+    const porNombre = todos.find((b) => {
+      const a = (b.getAttribute("aria-label") || "").trim().toLowerCase();
+      const t = (b.textContent || "").trim().toLowerCase();
+      return a === "ajustes" || t === "ajustes" || a === "ver ajustes" || /ajustes de generaci/.test(a);
+    });
+    if (porNombre && vis(porNombre)) return porNombre;
+    const oculto = todos.find((b) => /activador de ajustes/i.test(b.getAttribute("aria-label") || ""));
+    return oculto || porNombre || null;
+  }
+
+  // Abre el panel de parametros y devuelve TODO lo que hay adentro: asi se
+  // descubren las opciones de verdad (proporcion, cantidad, modelo) en vez de
+  // adivinarlas.
+  async function abrirMenuParametros() {
+    const p = parametrosDelComposer();
+    const b = botonAjustes();
+    if (!b) return { ok: false, error: "no encontré el botón de ajustes", chip: p };
+    b.click();
+    await sleep(900);
+    const items = [...document.querySelectorAll('[role="menuitem"],[role="option"],[role="menuitemradio"],[role="radio"],mat-option,[role="switch"],mat-select')]
+      .filter(vis)
+      .map((e) => ({
+        texto: (e.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60),
+        role: e.getAttribute("role") || e.tagName.toLowerCase(),
+        sel: e.getAttribute("aria-checked") || e.getAttribute("aria-selected") || e.getAttribute("aria-pressed") || "",
+        aria: e.getAttribute("aria-label") || "",
+      }))
+      .filter((x) => x.texto || x.aria);
+    const grupos = [...document.querySelectorAll('[role="radiogroup"]')].map((g) => ({
+      etiqueta: (g.getAttribute("aria-label") || g.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60),
+      opciones: [...g.querySelectorAll('[role="radio"]')].map((r) => ({
+        texto: (r.textContent || "").replace(/\s+/g, " ").trim().slice(0, 40),
+        sel: r.getAttribute("aria-checked") === "true",
+        aria: r.getAttribute("aria-label") || "",
+      })),
+    }));
+    // Texto del panel: sirve para leer los nombres de las opciones (proporciones).
+    const paneles = [...document.querySelectorAll(".mat-mdc-menu-panel,.cdk-overlay-pane,flow-settings-panel,[role='dialog'],[role='menu']")]
+      .filter(vis)
+      .map((e) => (e.innerText || e.textContent || "").replace(/\s+/g, " ").trim().slice(0, 1200));
+    return { ok: true, chip: p, boton: b.getAttribute("aria-label") || "", items: items.slice(0, 60), grupos, paneles };
+  }
+
+  // Escribe un borrador en la caja SIN enviarlo. El editor es un ProseMirror:
+  // insertText por execCommand es lo que el propio Flow usa.
+  function escribirComposer(texto) {
+    const c = composer();
+    if (!c) return { ok: false, error: "no hay caja de texto" };
+    try { c.focus(); } catch { /* sigue */ }
+    try {
+      document.execCommand("insertText", false, String(texto || ""));
+    } catch {
+      try { c.textContent = String(texto || ""); } catch { /* nada */ }
+    }
+    return { ok: true, texto: (c.innerText || c.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120) };
   }
 
   function readSettings() {
@@ -287,9 +531,17 @@
     // layout, y con la pestaña oculta (el caso normal) el modelo se leía vacío.
     return {
       grupos: groups,
-      modelo: delChip || (model ? texto(model) : null),
+      parametros: parametrosDelComposer(),
+      modelo: delChip || modeloActual() || (model ? texto(model) : null),
       chip: delChip || null,
+      // La proporcion esta en el radio marcado del panel (si el panel esta
+      // abierto): "crop_square 1:1" -> "1:1".
       aspecto: (() => {
+        const sel = radioProporcion().find((r) => r.getAttribute("aria-checked") === "true");
+        if (sel) {
+          const tx = sel.querySelector(".toggle-text");
+          return ((tx ? tx.textContent : sel.textContent) || "").replace(/\s+/g, " ").trim() || null;
+        }
         const c = [...document.querySelectorAll("button,[role='button'],[role='radio']")]
           .map((x) => (x.textContent || "").replace(/\s+/g, " ").trim())
           .find((t) => /\b\d{1,2}:\d{1,2}\b/.test(t));
@@ -433,6 +685,7 @@
       state: {
         url: location.href,
         projectId: projectId(),
+        ultimoLote: ultimoLote(),
         hasComposer: !!c,
         composerText: (c ? c.innerText : "").trim().slice(0, 80),
         generating: generating(),
@@ -551,6 +804,10 @@
         case "CLEAR_PROMPT": sendResponse(clearComposer()); break;
         case "SET_MODEL": sendResponse(await setModel(msg.name)); break;
         case "SET_ASPECT": sendResponse(await setAspect(msg.ratio)); break;
+        case "AJUSTES": sendResponse(await aplicarAjustesEnPagina(msg.modelo || null, msg.aspecto || null)); break;
+        case "DUMP": sendResponse(dumpFlow()); break;
+        case "ESCRIBIR": sendResponse(escribirComposer(msg.texto)); break;
+        case "MENU_PARAMS": sendResponse(await abrirMenuParametros()); break;
         case "ENSURE_PROJECT": sendResponse(await ensureProject()); break;
         case "WAIT_DONE": sendResponse(await waitDone(msg.timeoutMs || 180000, msg.imagenesAntes)); break;
         case "CAPTURE_IMAGES": sendResponse(await captureImages(msg.max || 4, msg.calidad || msg.quality || "2k")); break;

@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 36;
+const CODE_VERSION = 41;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -163,6 +163,85 @@ async function handleCommand(msg) {
     return;
   }
 
+  // Canal generico hacia el script de Flow (investigar y depurar).
+  // EVALUA JS en la pagina por el debugger: la CSP de la extension prohibe
+  // 'unsafe-eval', asi que en el content script no se puede. Sirve para ver la
+  // UI real de Flow (chips, menus, paneles) sin tocar la pantalla del usuario.
+  if (msg.type === "flow-eval") {
+    const tab = await ensureFlowTab(false).catch(() => null);
+    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
+    const sesion = await cdpAbrir(tab.id);
+    if (!sesion || !sesion.ok) {
+      send({ type: "result", id: msg.id, ok: false, error: (sesion && sesion.error) || "no pude tomar el teclado" });
+      return;
+    }
+    try {
+      const r = await conTiempo(
+        cdpSend(tab.id, "Runtime.evaluate", {
+          expression: String(msg.codigo || "null"),
+          returnByValue: true,
+          awaitPromise: true,
+        }),
+        20000,
+        "Runtime.evaluate"
+      );
+      const valor = r && r.result ? r.result.value : null;
+      send({ type: "result", id: msg.id, ok: !(r && r.error), salida: valor, error: (r && r.error) || null });
+    } finally {
+      try { await cdpCerrar(); } catch { /* no critico */ }
+    }
+    return;
+  }
+
+  if (msg.type === "flow-cmd") {
+    const tab = await ensureFlowTab(false).catch(() => null);
+    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
+    if (!(await ensureFlowContent(tab.id))) { send({ type: "result", id: msg.id, ok: false, error: "sin content script" }); return; }
+    const clase = Object.assign({}, msg);
+    delete clase.type;
+    delete clase.id;
+    const r = await ask(tab.id, clase, 30000);
+    send({ type: "result", id: msg.id, ok: !!(r && r.ok), salida: r || null });
+    return;
+  }
+
+  if (msg.type === "flow-dump") {
+    const tab = await ensureFlowTab(false).catch(() => null);
+    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
+    if (!(await ensureFlowContent(tab.id))) { send({ type: "result", id: msg.id, ok: false, error: "sin content script" }); return; }
+    const d = await ask(tab.id, { kind: "DUMP" }, 20000);
+    send({ type: "result", id: msg.id, ok: !!(d && d.ok), dump: d || null });
+    return;
+  }
+
+  if (msg.type === "flow-menu") {
+    const tab = await ensureFlowTab(false).catch(() => null);
+    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
+    if (!(await ensureFlowContent(tab.id))) { send({ type: "result", id: msg.id, ok: false, error: "sin content script" }); return; }
+    const m = await ask(tab.id, { kind: "MENU_PARAMS" }, 20000);
+    send({ type: "result", id: msg.id, ok: !!(m && m.ok), menu: m || null });
+    return;
+  }
+
+  // Abre una URL de Flow en la pestaña de Flow (por ejemplo un proyecto que ya
+  // existe). Solo flow.google.com: es la unica pagina que se puede tocar.
+  if (msg.type === "flow-abrir") {
+    const tab = await ensureFlowTab(false).catch(() => null);
+    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
+    const url = String(msg.url || "");
+    if (!/^https:\/\/flow\.google\.com\//.test(url)) {
+      send({ type: "result", id: msg.id, ok: false, error: "solo se permiten URLs de flow.google.com" });
+      return;
+    }
+    try {
+      await chrome.tabs.update(tab.id, { url });
+      send({ type: "result", id: msg.id, ok: true, url });
+    } catch (e) {
+      send({ type: "result", id: msg.id, ok: false, error: String((e && e.message) || e) });
+    }
+    return;
+  }
+
   if (msg.type === "flow-inspect") {
     const tab = await ensureFlowTab(false).catch(() => null);
     if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
@@ -261,7 +340,7 @@ async function waitForAnswer(tabId, timeoutMs) {
 // Flow ignora los eventos sintéticos: el texto y el Enter van por el API debugger,
 // que produce eventos confiables (isTrusted). Se adjunta solo para enviar y se suelta.
 
-const FLOW_SCRIPT_VERSION = 27;
+const FLOW_SCRIPT_VERSION = 36;
 
 const FLOW_TAB_KEY = "flowTabId";
 
@@ -1297,6 +1376,12 @@ function norm(s) {
   return String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+// El modelo viene de la pagina con el emoji ("🍌 Nano Banana Pro") y el pedido
+// llega sin el ("Nano Banana Pro"): sin normalizar, nunca coinciden.
+function normModelo(v) {
+  return String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
 // Lo último que se aplicó, por proyecto. El aspecto NO se puede leer con el panel
 // cerrado (ni existe en el DOM), así que sin esta memoria el panel se abría en cada
 // pedido: 7-12 s y el foco perdido, siempre.
@@ -1322,50 +1407,53 @@ async function recordarAjustes(projectId, model, aspect) {
   } catch { /* sin storage: se reaplican, no es grave */ }
 }
 
+// "9:16", "9x16" y "crop_9_16" son la misma proporcion.
+function normProporcion(v) {
+  const s = String(v || "").trim().toLowerCase();
+  const m = s.match(/crop_(\d+)_(\d+)/);
+  if (m) return m[1] + ":" + m[2];
+  const n = s.match(/(\d+)\s*[:x\u00d7/]\s*(\d+)/);
+  return n ? n[1] + ":" + n[2] : s;
+}
+
 async function aplicarAjustes(tabId, msg) {
   const avisos = [];
   if (!msg.model && !msg.aspect) return { avisos, salteado: true };
   const st = await ask(tabId, { kind: "GET_STATE" }, 8000);
   const s = (st && st.state) || {};
+  const projectId = s.projectId;
   const settings = s.settings || {};
   const modeloActual = norm(settings.modelo);
   const radios = [].concat(...(settings.grupos || []));
 
-  // Primero, lo que leímos de la página (si se puede leer). El chip del composer
-  // dice el modelo completo ("Nano Banana Pro"), así que se compara por inclusión de
-  // palabras: "Nano Banana Pro" contra "nano banana pro" alcanza y no confunde a
-  // "Nano Banana" con "Nano Banana Pro".
-  const chip = norm(settings.chip || "");
-  let modeloOk = !msg.model || (modeloActual && modeloActual === norm(msg.model));
-  if (!modeloOk && chip) modeloOk = chip === norm(msg.model);
-  let aspectoOk = !msg.aspect || radios.some((r) => String(r.t).includes(String(msg.aspect)) && r.sel);
-  // Y si no se puede leer, lo que aplicamos nosotros la última vez en este proyecto.
-  let porMemoria = null;
-  if (!modeloOk || !aspectoOk) {
-    const rec = await ajustesRecordados(s.projectId);
-    if (rec) {
-      const mOk = !msg.model || norm(rec.model) === norm(msg.model);
-      const aOk = !msg.aspect || String(rec.aspect) === String(msg.aspect);
-      if (mOk && aOk) {
-        modeloOk = true;
-        aspectoOk = true;
-        porMemoria = rec;
-      }
-    }
+  // Atajo: si ya aplicamos estos mismos ajustes en ESTE proyecto, no se abre el
+  // panel (cuesta 2-3 s). La memoria se corrige cada vez que el panel se abre de
+  // verdad, asi que no se accumulated: es un atajo, no la fuente de verdad.
+  const rec = await ajustesRecordados(projectId);
+  if (rec
+    && (!msg.model || normModelo(rec.model) === normModelo(msg.model))
+    && (!msg.aspect || normProporcion(rec.aspect) === normProporcion(msg.aspect))) {
+    pushLog("task", "Los ajustes ya estaban como se pide (" + (rec.model || "?") + ", " + (rec.aspect || "?") + "): no abro el panel.");
+    return { avisos, salteado: true, modelo: rec.model, aspecto: rec.aspect, porMemoria: true };
   }
 
-  if (modeloOk && aspectoOk) {
-    pushLog("task", "Los ajustes ya estaban como se pide (" + (settings.modelo || (porMemoria && porMemoria.model) || "?") + "): no abro el panel.");
-    return { avisos, salteado: true, modelo: settings.modelo || (porMemoria && porMemoria.model) || null, aspecto: msg.aspect || null, porMemoria: !!porMemoria };
+  // Camino real: el panel se abre UNA vez, se lee como esta todo y se cambia
+  // solo lo que difiere. La pagina decide (alli estan los radios de la
+  // proporcion y el desplegable del modelo).
+  const r = await ask(tabId, { kind: "AJUSTES", modelo: msg.model || null, aspecto: msg.aspect || null }, 45000);
+  if (!r || !r.ok) {
+    pushLog("error", "No pude aplicar los ajustes: " + ((r && r.error) || "sin respuesta"));
+    avisos.push("ajustes: " + ((r && r.error) || "sin respuesta"));
+    return { avisos, salteado: false };
   }
-  if (!modeloOk) {
-    const r = await ask(tabId, { kind: "SET_MODEL", name: msg.model }, 40000);
-    if (!r || !r.ok) avisos.push("modelo: " + ((r && r.error) || "no se pudo"));
+  for (const a of (r.avisos || [])) avisos.push(a);
+  if (r.cambioAspecto || r.cambioModelo) {
+    pushLog("task", "Ajustes aplicados: " + (r.modelo || "?") + " · " + (r.aspecto || "?") + ".");
+  } else {
+    pushLog("task", "Los ajustes ya estaban como se pide (" + (r.modelo || "?") + " · " + (r.aspecto || "?") + ").");
   }
-  if (!aspectoOk) {
-    const r = await ask(tabId, { kind: "SET_ASPECT", ratio: msg.aspect }, 40000);
-    if (!r || !r.ok) avisos.push("aspecto: " + ((r && r.error) || "no se pudo"));
-  }
+  // Se recuerda lo que REALMENTE quedo puesto (leido de la pagina, no lo pedido).
+  await recordarAjustes(projectId, r.modelo, r.aspecto);
   // Cerrar el panel solo si quedó tapando el botón de enviar (medido, no supuesto).
   const t = await ask(tabId, { kind: "QUICK_STATE" }, 8000);
   const tapa = t && t.state && t.state.tapa;
@@ -1374,9 +1462,7 @@ async function aplicarAjustes(tabId, msg) {
     await flowEscape(tabId);
     await new Promise((r) => setTimeout(r, 200));
   }
-  const fallaron = avisos.length > 0;
-  if (!fallaron) await recordarAjustes(s.projectId, msg.model, msg.aspect);
-  return { avisos, salteado: false };
+  return { avisos, salteado: false, modelo: r.modelo, aspecto: r.aspecto };
 }
 
 // --- Sondeo de teclado ------------------------------------------------------
