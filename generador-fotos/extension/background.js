@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 42;
+const CODE_VERSION = 43;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -366,7 +366,7 @@ async function waitForAnswer(tabId, timeoutMs) {
 // Flow ignora los eventos sintéticos: el texto y el Enter van por el API debugger,
 // que produce eventos confiables (isTrusted). Se adjunta solo para enviar y se suelta.
 
-const FLOW_SCRIPT_VERSION = 36;
+const FLOW_SCRIPT_VERSION = 38;
 
 const FLOW_TAB_KEY = "flowTabId";
 
@@ -1257,6 +1257,25 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
       return await ask(tab.id, { kind: "CAPTURE_IMAGES", max: msg.maxImages || 4, calidad }, 120000);
     };
 
+    // Que modelo y que proporcion USO Flow de verdad: el metadato del lote nuevo.
+    // La app a veces ignora el panel, y sin esto el sistema parece haber
+    // obeyedido cuando no fue asi.
+    const stFin = await ask(tab.id, { kind: "GET_STATE", prompt: msg.prompt }, 8000);
+    const usado = (stFin && stFin.state && stFin.state.ultimoLote) || null;
+    if (usado) {
+      const pedidoModelo = msg.model ? normModelo(msg.model) : null;
+      const pedidoAspecto = msg.aspect ? normProporcion(msg.aspect) : null;
+      const usadoModelo = usado.modelo ? normModelo(usado.modelo) : null;
+      const usadoAspecto = usado.aspecto ? normProporcion(usado.aspecto) : null;
+      if (pedidoAspecto && usadoAspecto && pedidoAspecto !== usadoAspecto) {
+        avisos.push("Flow generó en " + usado.aspecto + " y se pidió " + msg.aspect + ": el panel no lo tomó.");
+      }
+      if (pedidoModelo && usadoModelo && pedidoModelo !== usadoModelo
+        && !usadoModelo.includes(pedidoModelo) && !pedidoModelo.includes(usadoModelo)) {
+        avisos.push("Flow generó con " + (usado.modelo || "?") + " y se pidió " + msg.model + ": el panel no lo tomó.");
+      }
+    }
+
     if (!waited.ok) {
       const cap = await capturar();
       if (cap && cap.ok && cap.images && cap.images.length) {
@@ -1267,6 +1286,7 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
           nota: "no pude contar la imagen nueva (" + waited.error + "), pero la captura la trajo igual",
           espera: waited,
           avisos,
+          usado,
           visibilidad: visibilidad.modo,
           intentos,
         };
@@ -1291,6 +1311,7 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
       project: proj && proj.projectId,
       visibilidad: visibilidad.modo,
       espera: { segundos: waited.segundos, vioDetener: waited.vioDetener, nuevas: (waited.nuevas || []).length },
+      usado,
       intentos,
     };
     if (cap && !cap.ok) out.imageError = cap.error;

@@ -3,7 +3,7 @@
    Flow ignora los eventos sintéticos. Acá solo se lee estado y se capturan imágenes. */
 (() => {
   "use strict";
-  const FLOW_SCRIPT_VERSION = 36;
+  const FLOW_SCRIPT_VERSION = 38;
   // Si ya está cargada la versión correcta, no hago nada.
   if (window.__flowbridgeVersion === FLOW_SCRIPT_VERSION) return;
   window.__flowbridgeVersion = FLOW_SCRIPT_VERSION;
@@ -271,6 +271,13 @@
     const b = [...document.querySelectorAll("button,[role='button']")]
       .find((x) => /activador de ajustes/i.test(x.getAttribute("aria-label") || ""));
     if (!b) return { ok: false, error: "no encontré el botón de ajustes" };
+    // Si ya estaba abierto (alguien lo dejo a la mano), se cierra primero: el
+    // ciclo tiene que ser siempre el mismo (cerrado -> abrir -> leer -> cambiar
+    // -> cerrar). Con el panel viejo, la app no tomaba el cambio.
+    if (radioProporcion().length) {
+      cerrarPanelAjustes();
+      await sleep(600);
+    }
     for (let i = 0; i < 12; i++) {
       if (radioProporcion().length) return { ok: true };
       try { b.click(); } catch { /* sigue */ }
@@ -377,6 +384,32 @@
   // Que modelo y que proporcion USO de verdad el ultimo lote: sale de los
   // metadatos de la imagen (flow-batch-info .metadata-row -> "🍌 Nano Banana 2.1"
   // y "1:1"). Sirve para confirmar que lo que pedimos fue lo que se genero.
+  // El lote NUEVO es el bloque de metadatos que tiene el prompt del pedido.
+  // El orden de los lotes en el DOM no es cronologico (la app virtualiza la
+  // lista), asi que buscar por el prompt es lo unico fiable.
+  function loteDelPrompt(prompt) {
+    const p = String(prompt || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!p) return null;
+    for (const b of document.querySelectorAll("flow-batch-info")) {
+      const ctx = (b.closest("flow-chat-bubble, .message-row, .agent-bubble") || b).textContent || "";
+      if (ctx.indexOf(p) < 0) continue;
+      const filas = [...b.querySelectorAll(".metadata-row")]
+        .map((r) => (r.innerText || r.textContent || "").replace(/\s+/g, " ").trim());
+      // El modelo y la proporcion estan en la MISMA fila ("🍌 Nano Banana 2.1
+      // crop_16_9 16:9"); las otras filas son la fecha y no van.
+      const fila = filas.find((f) => /\d+:\d+/.test(f)) || "";
+      const ratio = (fila.match(/(\d+):(\d+)/) || [])[0] || null;
+      const modelo = (fila
+        .replace(/🍌/g, "")
+        .replace(/crop_\d+_\d+/g, "")
+        .replace(/\d+:\d+/g, "")
+        .replace(/\s+/g, " ")
+        .trim()) || null;
+      return { modelo, aspecto: ratio, filas };
+    }
+    return null;
+  }
+
   function ultimoLote() {
     const filas = [...document.querySelectorAll("flow-batch-info .metadata-row")]
       .map((r) => (r.innerText || r.textContent || "").replace(/\s+/g, " ").trim())
@@ -678,14 +711,14 @@
     return { largo: t.length, inicio: t.slice(0, 300), fin: t.slice(-300) };
   }
 
-  function getState() {
+  function getState(prompt) {
     const c = composer();
     return {
       ok: true,
       state: {
         url: location.href,
         projectId: projectId(),
-        ultimoLote: ultimoLote(),
+        ultimoLote: loteDelPrompt(prompt) || ultimoLote(),
         hasComposer: !!c,
         composerText: (c ? c.innerText : "").trim().slice(0, 80),
         generating: generating(),
@@ -798,7 +831,7 @@
         case "SUBMIT_BOX": sendResponse(submitBox()); break;
         case "COMPOSER_BOX": sendResponse(composerBox()); break;
         case "INSPECCIONAR": sendResponse(await inspeccionar()); break;
-        case "GET_STATE": sendResponse(getState()); break;
+        case "GET_STATE": sendResponse(getState(msg.prompt)); break;
         case "QUICK_STATE": sendResponse(quickState()); break;
         case "FOCUS_COMPOSER": sendResponse(focusComposer()); break;
         case "CLEAR_PROMPT": sendResponse(clearComposer()); break;
