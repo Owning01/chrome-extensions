@@ -894,6 +894,9 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/flow/cmd":
             body = self._read_json()
+            if str(body.get("kind") or "") == "CLICK":
+                self._flow_cmd(path, {"type": "flow-click", "x": body.get("x"), "y": body.get("y")})
+                return
             if str(body.get("kind") or "") == "EVAL":
                 if not token_ok(self):
                     self._json(403, {"ok": False, "error": "EVAL pide el token de control (data/token.txt)"})

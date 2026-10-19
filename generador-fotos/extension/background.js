@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 41;
+const CODE_VERSION = 42;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -167,6 +167,32 @@ async function handleCommand(msg) {
   // EVALUA JS en la pagina por el debugger: la CSP de la extension prohibe
   // 'unsafe-eval', asi que en el content script no se puede. Sirve para ver la
   // UI real de Flow (chips, menus, paneles) sin tocar la pantalla del usuario.
+  // Clic REAL (evento de mouse de verdad) en unas coordenadas de la pagina.
+  if (msg.type === "flow-click") {
+    const tab = await ensureFlowTab(false).catch(() => null);
+    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
+    const x = Math.round(Number(msg.x));
+    const y = Math.round(Number(msg.y));
+    if (!isFinite(x) || !isFinite(y)) {
+      send({ type: "result", id: msg.id, ok: false, error: "hacen falta x e y" });
+      return;
+    }
+    const sesion = await cdpAbrir(tab.id);
+    if (!sesion || !sesion.ok) {
+      send({ type: "result", id: msg.id, ok: false, error: (sesion && sesion.error) || "no pude tomar el teclado" });
+      return;
+    }
+    try {
+      await flowClickAt(tab.id, x, y);
+      send({ type: "result", id: msg.id, ok: true, x, y });
+    } catch (e) {
+      send({ type: "result", id: msg.id, ok: false, error: String((e && e.message) || e) });
+    } finally {
+      try { await cdpCerrar(); } catch { /* no critico */ }
+    }
+    return;
+  }
+
   if (msg.type === "flow-eval") {
     const tab = await ensureFlowTab(false).catch(() => null);
     if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
