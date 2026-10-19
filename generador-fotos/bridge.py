@@ -249,6 +249,30 @@ def _keepalive_loop():
         except Exception:
             break
 
+# Como el agente de Flow entiende la relacion de aspecto: por palabras, no solo
+# por el numero. Medido: "9:16" suelto en el prompt NO lo tomaba; "vertical" si.
+PALABRA_ASPECTO = {
+    "16:9": "horizontal",
+    "4:3": "horizontal",
+    "3:4": "vertical",
+    "9:16": "vertical",
+    "1:1": "cuadrado",
+}
+
+
+def prompt_con_aspecto(prompt: str, aspect: str) -> str:
+    """Agrega la relacion de aspecto al prompt, con palabras que el agente entienda."""
+    base = str(prompt or "").strip()
+    clave = str(aspect or "").strip()
+    if not base or not clave:
+        return base
+    # Si el prompt ya dice la proporcion, no se agrega dos veces.
+    if clave in base or clave.replace(":", "x") in base.lower():
+        return base
+    palabra = PALABRA_ASPECTO.get(clave, clave)
+    return f"{base}, {palabra}"
+
+
 def rate_check() -> dict | None:
     """Controla el ritmo y que no haya dos pedidos a la vez.
 
@@ -829,6 +853,14 @@ class ApiHandler(BaseHTTPRequestHandler):
                     command["model"] = str(body["model"])
                 if body.get("aspect"):
                     command["aspect"] = str(body["aspect"])
+                    # La proporcion va ADEMAS en el prompt: el agente de Flow lo lee
+                    # y lo respeta (medido: "vertical" en el prompt -> 768x1376). El
+                    # panel solo no alcanza, y el numero suelto tampoco.
+                    if body.get("aspecto_en_prompt", True) is not False:
+                        comando_prompt = prompt_con_aspecto(prompt, command["aspect"])
+                        if comando_prompt != prompt:
+                            command["prompt"] = comando_prompt
+                            state["pending"][tid]["prompt"] = comando_prompt[:2000]
                 if body.get("quality") or body.get("calidad"):
                     command["quality"] = str(body.get("quality") or body.get("calidad"))
                 # Imagen para editar: puede venir como id de /images o como ruta
@@ -858,7 +890,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     state["pending"].pop(tid, None)
                 self._json(503, {"ok": False, "error": f"extensión no disponible: {exc}"})
                 return
-            log(f"Encolada tarea {engine} {tid}: {prompt[:70]}")
+            log(f"Encolada tarea {engine} {tid}: {command.get('prompt', prompt)[:70]}")
             rate_commit()
             _start_keepalive()
             self._json(200, {"ok": True, "id": tid, "engine": engine, "status": "en cola"})

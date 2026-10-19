@@ -57,6 +57,13 @@ El panel de ajustes es `<flow-prompt-box-settings class="settings-content-overla
 - La resolución (1k/2k) no es un parámetro de Flow: es el tamaño de **descarga**
   (`=s2048-rw` / `=s1024-rw`).
 - Lo que se usó de verdad se lee en `flow-batch-info .metadata-row` (modelo + proporción).
+  **El radio del panel y la etiqueta del modelo mienten**: el radio queda marcado
+  aunque la app genere con otra proporción, y el modelo nunca cambia (la app usa
+  Nano Banana 2.1). La única verdad es el metadato.
+- La proporción **también va en el prompt** (el agente lo lee): el puente la
+  compone como palabra (`vertical` / `horizontal` / `cuadrado`), sin el número. Se
+  apaga con `--sin-aspecto-en-prompt`.
+- El resultado trae `usado: {modelo, aspecto}` y avisa cuando no coincide con lo pedido.
 
 ## Trampas (las que están escritas en el código)
 

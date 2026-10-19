@@ -366,7 +366,7 @@ async function waitForAnswer(tabId, timeoutMs) {
 // Flow ignora los eventos sintéticos: el texto y el Enter van por el API debugger,
 // que produce eventos confiables (isTrusted). Se adjunta solo para enviar y se suelta.
 
-const FLOW_SCRIPT_VERSION = 38;
+const FLOW_SCRIPT_VERSION = 40;
 
 const FLOW_TAB_KEY = "flowTabId";
 
@@ -1254,7 +1254,10 @@ async function runFlowTaskInterno(taskId, msg, tiempos) {
     const capturar = async () => {
       if (msg.wantImages === false) return null;
       const calidad = msg.quality || msg.calidad || "2k";
-      return await ask(tab.id, { kind: "CAPTURE_IMAGES", max: msg.maxImages || 4, calidad }, 120000);
+      // Las URLs nuevas las sabe la espera: se las pasa para que la captura no
+      // se lleve imagenes de corridas viejas.
+      const nuevas = (waited && waited.nuevas) || null;
+      return await ask(tab.id, { kind: "CAPTURE_IMAGES", max: msg.maxImages || 4, calidad, nuevas }, 120000);
     };
 
     // Que modelo y que proporcion USO Flow de verdad: el metadato del lote nuevo.

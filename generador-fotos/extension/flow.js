@@ -3,7 +3,7 @@
    Flow ignora los eventos sintéticos. Acá solo se lee estado y se capturan imágenes. */
 (() => {
   "use strict";
-  const FLOW_SCRIPT_VERSION = 38;
+  const FLOW_SCRIPT_VERSION = 40;
   // Si ya está cargada la versión correcta, no hago nada.
   if (window.__flowbridgeVersion === FLOW_SCRIPT_VERSION) return;
   window.__flowbridgeVersion = FLOW_SCRIPT_VERSION;
@@ -146,12 +146,28 @@
     return url;
   }
 
-  async function captureImages(max = 4, calidad = "2k") {
+  async function captureImages(max = 4, calidad = "2k", nuevas = null) {
     const found = flowImages();
-    if (!found.length) return { ok: false, error: "no encontré imágenes en el proyecto", images: [] };
+    // Si la espera ya sabe cuales son las URLs NUEVAS, se van por esas: el orden
+    // del DOM no es fiable (la lista del chat es virtualizada) y antes la
+    // captura se llevaba imagenes de corridas viejas.
+    const lista = [];
+    const vistas = new Set();
+    for (const u of (Array.isArray(nuevas) ? nuevas : [])) {
+      if (!u || vistas.has(u)) continue;
+      vistas.add(u);
+      const f = found.find((x) => x.url === u);
+      lista.push(f || { url: u, w: 0, h: 0 });
+    }
+    for (const f of found) {
+      if (lista.length >= max) break;
+      if (vistas.has(f.url)) continue;
+      vistas.add(f.url);
+      lista.push(f);
+    }
+    if (!lista.length) return { ok: false, error: "no encontré imágenes en el proyecto", images: [] };
     const images = [];
-    // found viene de la mas nueva a la mas vieja: se toman las primeras.
-    for (const f of found.slice(0, max)) {
+    for (const f of lista.slice(0, max)) {
       try {
         const urlFinal = ajustarResolucion(f.url, calidad);
         const { mime, base64 } = await toBase64(urlFinal);
@@ -390,9 +406,20 @@
   function loteDelPrompt(prompt) {
     const p = String(prompt || "").replace(/\s+/g, " ").trim().slice(0, 40);
     if (!p) return null;
-    for (const b of document.querySelectorAll("flow-batch-info")) {
-      const ctx = (b.closest("flow-chat-bubble, .message-row, .agent-bubble") || b).textContent || "";
-      if (ctx.indexOf(p) < 0) continue;
+    // 1) el mensaje del PROMPT
+    const nodos = [...document.querySelectorAll(
+      "flow-structured-prompt-text .prompt-text, .structured-prompt-text .prompt-text, .prompt-text"
+    )];
+    const nodo = nodos.find((n) => (n.textContent || "").replace(/\s+/g, " ").indexOf(p) >= 0);
+    // 2) la PRIMERA tanda que viene despues de ese mensaje en el DOM (la de este
+    //    pedido). Antes se tomaba cualquier batch-info que compartiera
+    //    contenedor con el prompt, y salia el de la corrida anterior.
+    const todos = [...document.querySelectorAll("flow-batch-info")];
+    const despues = nodo
+      ? todos.filter((b) => (b.compareDocumentPosition(nodo) & Node.DOCUMENT_POSITION_PRECEDING) !== 0)
+      : todos;
+    const lista = despues.length ? despues : todos;
+    for (const b of lista) {
       const filas = [...b.querySelectorAll(".metadata-row")]
         .map((r) => (r.innerText || r.textContent || "").replace(/\s+/g, " ").trim());
       // El modelo y la proporcion estan en la MISMA fila ("🍌 Nano Banana 2.1
@@ -401,7 +428,7 @@
       const ratio = (fila.match(/(\d+):(\d+)/) || [])[0] || null;
       const modelo = (fila
         .replace(/🍌/g, "")
-        .replace(/crop_\d+_\d+/g, "")
+        .replace(/crop_[a-z0-9_]+/g, "")
         .replace(/\d+:\d+/g, "")
         .replace(/\s+/g, " ")
         .trim()) || null;
@@ -843,7 +870,7 @@
         case "MENU_PARAMS": sendResponse(await abrirMenuParametros()); break;
         case "ENSURE_PROJECT": sendResponse(await ensureProject()); break;
         case "WAIT_DONE": sendResponse(await waitDone(msg.timeoutMs || 180000, msg.imagenesAntes)); break;
-        case "CAPTURE_IMAGES": sendResponse(await captureImages(msg.max || 4, msg.calidad || msg.quality || "2k")); break;
+        case "CAPTURE_IMAGES": sendResponse(await captureImages(msg.max || 4, msg.calidad || msg.quality || "2k", msg.nuevas || null)); break;
         case "HUELLA": sendResponse(await huellaUltima()); break;
         default: sendResponse({ ok: false, error: "comando desconocido: " + msg?.kind });
       }

@@ -37,3 +37,15 @@
   la proporción del metadato del lote nuevo, que se busca **por el prompt** porque el
   orden de los lotes en el DOM no es cronológico) y avisa cuando no coincide con lo
   pedido.
+- **El prompt también es un canal** (el agente lo lee): el prompt del usuario
+  "App icon, flat vector, 1:1, centered" salió 1:1. Pero "9:16" suelto no lo toma y
+  "vertical" no es determinista (una vez 9:16, otra 16:9). El puente compone el
+  prompt con una palabra (vertical / horizontal / cuadrado) **sin el número** (con el
+  número al lado se pierde el efecto). Se apaga con `--sin-aspecto-en-prompt`.
+- **Conclusión**: el ratio final lo decide el agente de Flow, no el panel. El panel
+  es una pista, el prompt es un empujón y **la única verdad es el metadato del lote**.
+  Por eso el sistema verifica y avisa en vez de callar.
+- **La captura se llevaba imágenes viejas** (los mismos archivos de corridas
+  anteriores, y el ícono de la app): el orden del DOM no es fiable porque la lista
+  del chat es virtualizada. Ahora la espera le pasa a la captura las URLs nuevas que
+  ya detectó, y la captura va por esas.
