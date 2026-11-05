@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "PageFix",
+  "version": "0.1.0",
+  "description": "Guarda cambios CSS, DOM y JS por sitio. Se aplican en cada visita y se pueden apagar, reordenar o revertir.",
+  "minimum_chrome_version": "138",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage", "sidePanel", "userScripts"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "PageFix",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "panel/panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["lib/rules.js", "content/boot.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ]
+}
