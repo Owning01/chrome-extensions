@@ -9,6 +9,65 @@
   const MEDIA_EXT = /\.(mp4|webm|mov|m4v|avi|mkv|m3u8|mpd|mp3|wav|ogg|oga|m4a|aac|flac|jpg|jpeg|png|webp|gif|avif|bmp|svg)(\?|#|$)/i;
   const MAX_ITEMS = 300;
   let lastSent = "";
+  let fbCache = { at: 0, items: [] };
+  let platCache = { at: 0, href: "", items: [] };
+
+  // Facebook: el video no está en el DOM, viene en el JSON de la página.
+  // Se cachea 30 s porque el HTML es gigante y el escaneo es caro.
+  function facebookItems() {
+    if (!/(^|\.)facebook\.com$|(^|\.)fb\.watch$/.test(location.hostname)) return [];
+    if (fbCache.items.length && Date.now() - fbCache.at < 30000) return fbCache.items;
+    try {
+      const r = DMFb.collect(document.documentElement.innerHTML, location.href);
+      fbCache = { at: Date.now(), items: r.items || [] };
+    } catch {
+      fbCache = { at: Date.now(), items: [] };
+    }
+    return fbCache.items;
+  }
+
+  // TikTok, Instagram, Twitch y Reddit guardan el video en el JSON de la
+  // página, no en el DOM. Se lee el HTML una vez cada 20 s: es caro y no
+  // cambia a cada rato.
+  function platformItems() {
+    if (typeof DMPlatforms === "undefined") return [];
+    let plataforma = "otro";
+    try {
+      plataforma = DMPlatforms.detectPlatform(location.href);
+    } catch {
+      return [];
+    }
+    if (!/^(tiktok|instagram|twitch|reddit)$/.test(plataforma)) return [];
+    if (platCache.items.length && platCache.href === location.href && Date.now() - platCache.at < 20000) {
+      return platCache.items;
+    }
+    let html = "";
+    try {
+      html = document.documentElement.innerHTML || "";
+    } catch {
+      return [];
+    }
+    let parsed = null;
+    try {
+      if (plataforma === "tiktok") parsed = DMPlatforms.parseTikTokHtml(html);
+      else if (plataforma === "instagram") parsed = DMPlatforms.parseInstagramHtml(html);
+      else if (plataforma === "twitch") parsed = DMPlatforms.parseTwitchClipHtml(html);
+      else if (plataforma === "reddit") parsed = DMPlatforms.parseRedditHtml(html);
+    } catch {
+      parsed = null;
+    }
+    const items = [];
+    if (parsed && parsed.video && parsed.video.url) {
+      items.push({
+        url: parsed.video.url,
+        type: "video",
+        source: "plataforma",
+        label: parsed.video.quality || "",
+      });
+    }
+    platCache = { at: Date.now(), href: location.href, items };
+    return items;
+  }
 
   function absUrl(u) {
     if (!u || typeof u !== "string") return null;
@@ -186,6 +245,17 @@
       /* sin performance: se ignora */
     }
 
+    // 11. Facebook: el video sale del JSON de la página, no del DOM.
+    for (const fb of facebookItems()) {
+      const kind = fb.kind === "audio" ? "audio" : "video";
+      push(fb.url, kind, { source: "facebook", label: fb.label });
+    }
+
+    // 12. Plataformas con el video en su JSON (TikTok, Instagram, Twitch, Reddit).
+    for (const it of platformItems()) {
+      push(it.url, "video", { source: it.source, label: it.label });
+    }
+
     return [...out.values()];
   }
 
@@ -225,6 +295,12 @@
       sendResponse({ items: scan() });
       return true;
     }
+    if (msg?.kind === "GET_SITE_MEDIA") {
+      // Lo que el widget y el popup necesitan de esta página.
+      const info = window.__dmSiteInfo ? window.__dmSiteInfo() : { items: scan(), facebook: { items: [] } };
+      sendResponse(info);
+      return true;
+    }
     if (msg?.kind === "DOWNLOAD_BLOB") {
       downloadInPage(msg.url, msg.filename).then(
         () => sendResponse({ ok: true }),
@@ -244,4 +320,46 @@
     t = setTimeout(() => report(false), 800);
   }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
   setInterval(() => report(false), 3000);
+
+  // El <video> que se está viendo: duración y tamaño. En Facebook el feed
+  // precarga el reel siguiente, así que sin esto se baja el video de al lado.
+  function videoEnPantalla() {
+    try {
+      const vids = [...document.querySelectorAll("video")];
+      if (!vids.length) return null;
+      const datos = vids.map((v) => {
+        const r = v.getBoundingClientRect();
+        const visible = r.width > 40 && r.height > 40 &&
+          r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+        return { v, visible, area: visible ? r.width * r.height : 0, sonando: !v.paused && !v.ended };
+      });
+      const elegido = datos.find((d) => d.sonando && d.visible)
+        || datos.filter((d) => d.visible).sort((a, b) => b.area - a.area)[0]
+        || datos.sort((a, b) => b.area - a.area)[0];
+      const v = elegido.v;
+      const dur = Number.isFinite(v.duration) ? Number(v.duration.toFixed(2)) : 0;
+      return { dur, w: v.videoWidth || 0, h: v.videoHeight || 0 };
+    } catch {
+      return null;
+    }
+  }
+
+  // El widget vive en el mismo mundo aislado: usa estas funciones directo.
+  window.__dmScan = scan;
+  window.__dmSiteInfo = () => {
+    let facebook = { items: [], id: null };
+    if (/(^|\.)facebook\.com$|(^|\.)fb\.watch$/.test(location.hostname)) {
+      try {
+        facebook = DMFb.collect(document.documentElement.innerHTML, location.href);
+      } catch { /* página sin JSON de Facebook */ }
+    }
+    const og = document.querySelector('meta[property="og:title"]');
+    return {
+      items: scan(),
+      facebook,
+      video: videoEnPantalla(),
+      url: location.href,
+      title: (og && og.content) || document.title,
+    };
+  };
 })();

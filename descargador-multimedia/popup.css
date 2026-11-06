@@ -47,3 +47,10 @@ footer { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; ga
 .xitem .dl { border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 700; background: var(--acc); color: #fff; width: auto; }
 .xthumb { width: 64px; height: 40px; object-fit: cover; border-radius: 6px; background: #000; flex-shrink: 0; }
 .xthumb.phmini { display: grid; place-items: center; color: var(--mut); font-size: 16px; }
+.sitebtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.sitebtns button { border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; font-weight: 700; background: var(--acc); color: #fff; }
+.sitebtns button.mp3 { background: #d97706; }
+.sitebtns button.ghost { background: #334155; color: var(--txt); }
+.sitebtns button:disabled { opacity: .6; cursor: progress; }
+.sitenote { color: var(--mut); font-size: 12px; word-break: break-word; }
+.sitenote b { color: var(--txt); }

@@ -90,7 +90,7 @@ async function scanDom(tabId) {
   const ping = await sendTab(tabId, { kind: "GET_MEDIA" });
   if (ping?.items) return ping.items;
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["fb.js", "content.js"] });
     await new Promise((r) => setTimeout(r, 400));
     const retry = await sendTab(tabId, { kind: "GET_MEDIA" });
     return retry?.items || null;
@@ -104,6 +104,11 @@ async function load(forceScan = false) {
   if (!tab) return;
   tabUrl = tab.url || "";
   warnEl.hidden = true;
+  // Estado del botón flotante de la página.
+  try {
+    const o = await chrome.storage.local.get("dmWidgetVisible");
+    $("#fabVisible").checked = o?.dmWidgetVisible !== false;
+  } catch { /* sin storage */ }
   // Sección X: visible solo en URLs de post (usa x-helpers.js)
   const xinfo = parseXPostUrl(tabUrl);
   $("#xbox").hidden = !xinfo;
@@ -138,6 +143,8 @@ async function load(forceScan = false) {
   const rank = (t) => (t === "video" ? 0 : t === "audio" ? 1 : 2);
   allItems.sort((a, b) => rank(kindOf(a)) - rank(kindOf(b)) || (b.size || 0) - (a.size || 0));
   render();
+  // Sección de sitio (YouTube / Facebook): se arma aparte del listado.
+  cargarSitio(tab);
   // En posts de X se resuelve el video del post en segundo plano para la lista de elección
   if (xinfo) {
     $("#xstatus").textContent = "Buscando video del post…";
@@ -263,9 +270,11 @@ function card(it) {
 
   const row = document.createElement("div");
   row.className = "row";
+  const esHls = /\.m3u8(\?|#|$)/i.test(it.url);
   const bDl = document.createElement("button");
   bDl.className = "dl";
-  bDl.textContent = "Descargar";
+  bDl.textContent = esHls ? "Video HLS" : "Descargar";
+  bDl.title = esHls ? "Baja todos los segmentos y los une en un archivo" : "";
   bDl.onclick = () => download(it, bDl);
   const bOpen = document.createElement("button");
   bOpen.className = "open";
@@ -290,6 +299,26 @@ function flash(btn, msg, ms = 2500, orig) {
   setTimeout(() => { btn.textContent = orig || "Descargar"; }, ms);
 }
 
+async function esperarJobBoton(jobId, btn, origLabel) {
+  for (;;) {
+    const st = await sendBg({ kind: "JOB_STATUS", jobId });
+    if (!st) {
+      flash(btn, "✗ sin respuesta", 3500, origLabel);
+      return;
+    }
+    if (st.estado === "listo") {
+      flash(btn, "✓ " + (st.mensaje || "Guardado"), 4500, origLabel);
+      return;
+    }
+    if (st.estado === "error") {
+      flash(btn, "✗ " + (st.mensaje || "falló"), 4500, origLabel);
+      return;
+    }
+    btn.textContent = st.pct ? st.pct + "%" : "…";
+    await new Promise((r) => setTimeout(r, 700));
+  }
+}
+
 async function download(it, btn) {
   const origLabel = btn.textContent;
   btn.textContent = "…";
@@ -298,6 +327,18 @@ async function download(it, btn) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const type = kindOf(it);
     const filename = filenameOf(it.url, type);
+
+    // HLS: no se guarda la lista, se bajan los segmentos y se unen.
+    if (type === "video" && /\.m3u8(\?|#|$)/i.test(it.url)) {
+      const base = filename.replace(/\.m3u8$/i, "").replace(/\.mp4$/i, "");
+      const r = await sendBg({ kind: "HLS_DOWNLOAD", url: it.url, filename: base });
+      if (!r?.ok) {
+        flash(btn, "✗ " + shortErr(r?.error || "sin respuesta"), 3500, origLabel);
+        return;
+      }
+      await esperarJobBoton(r.jobId, btn, origLabel);
+      return;
+    }
     if (it.url.startsWith("blob:") || it.url.startsWith("data:")) {
       // El blob vive en la pestaña: lo descarga el content script.
       // En streams MSE (X, etc.) el fetch falla: el archivo real llega por red o embebido.
@@ -334,6 +375,20 @@ document.querySelectorAll(".filters button").forEach((b) => {
 $("#q").addEventListener("input", render);
 $("#hideSmall").addEventListener("change", render);
 $("#refresh").onclick = () => load(true);
+
+// Botón flotante de la página: se puede mostrar u ocultar desde el popup.
+$("#fabVisible").addEventListener("change", async (e) => {
+  const visible = e.currentTarget.checked;
+  try {
+    await chrome.storage.local.set({ dmWidgetVisible: visible });
+  } catch { /* sin storage */ }
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id >= 0) {
+    chrome.tabs.sendMessage(tab.id, { kind: "DM_WIDGET", accion: visible ? "mostrar" : "ocultar" }, () => {
+      void chrome.runtime.lastError;
+    });
+  }
+});
 
 // Autotest: descarga un PNG de 1px. Si guarda bien, el pipeline funciona
 // y el problema es la URL/fuente. Si falla, muestra el motivo real.
@@ -485,5 +540,192 @@ async function xDownloadFlow() {
   setTimeout(() => { btn.textContent = "⬇ Descargar video del post"; }, 4000);
 }
 $("#xdl").onclick = xDownloadFlow;
+
+// --- Sección de sitio: YouTube y Facebook ---
+function hostDe(url) {
+  try {
+    return new URL(url).hostname.replace(/^(www|m|web|mobile|music)\./, "");
+  } catch {
+    return "";
+  }
+}
+
+function esYouTube(url) {
+  const h = hostDe(url);
+  return h === "youtu.be" || /(^|\.)youtube(-nocookie)?\.com$/.test(h);
+}
+
+function esFacebook(url) {
+  const h = hostDe(url);
+  return h === "facebook.com" || h === "fb.watch" || /(^|\.)facebook\.com$/.test(h);
+}
+
+function sitioBoton(texto, fn, clase) {
+  const b = document.createElement("button");
+  b.textContent = texto;
+  if (clase) b.className = clase;
+  b.onclick = () => fn(b);
+  return b;
+}
+
+// Espera la conversión a MP3 y muestra el avance en la caja del sitio.
+async function esperarJob(jobId, boton) {
+  const st = $("#sitestatus");
+  for (;;) {
+    const r = await sendBg({ kind: "JOB_STATUS", jobId });
+    if (!r) return { ok: false, error: "Sin respuesta del fondo" };
+    if (r.estado === "listo") return { ok: true, mensaje: r.mensaje };
+    if (r.estado === "error") return { ok: false, error: r.mensaje };
+    st.textContent = r.mensaje || "Convirtiendo…";
+    await new Promise((res) => setTimeout(res, 600));
+  }
+}
+
+async function bajarEnPopup(url, nombre, boton) {
+  const st = $("#sitestatus");
+  boton.disabled = true;
+  const previo = boton.textContent;
+  boton.textContent = "…";
+  st.textContent = "Descargando…";
+  const r = await sendBg({ kind: "DOWNLOAD_URL", url, filename: nombre });
+  boton.disabled = false;
+  boton.textContent = previo;
+  if (r?.ok) st.textContent = "✓ Guardado en Descargas";
+  else st.textContent = "✗ " + (r?.error || "no se pudo descargar");
+}
+
+async function mp3EnPopup(url, nombreBase, bitrate, boton) {
+  const st = $("#sitestatus");
+  boton.disabled = true;
+  const previo = boton.textContent;
+  boton.textContent = "…";
+  st.textContent = "Preparando el MP3…";
+  const r = await sendBg({
+    kind: "CONVERT_MP3",
+    url,
+    filename: nombreBase + ".mp3",
+    bitrate,
+  });
+  if (!r?.ok) {
+    boton.disabled = false;
+    boton.textContent = previo;
+    st.textContent = "✗ " + (r?.error || "no se pudo convertir");
+    return;
+  }
+  const fin = await esperarJob(r.jobId, boton);
+  boton.disabled = false;
+  boton.textContent = previo;
+  st.textContent = fin.ok ? "✓ " + (fin.mensaje || "MP3 guardado") : "✗ " + (fin.error || "falló");
+}
+
+function selectorKbps() {
+  const sel = document.createElement("select");
+  sel.className = "ghost";
+  sel.style.cssText = "background:#334155;color:#e2e8f0;border:0;border-radius:8px;padding:9px 8px";
+  for (const k of [128, 192, 320]) {
+    const o = document.createElement("option");
+    o.value = String(k);
+    o.textContent = k + " kbps";
+    sel.appendChild(o);
+  }
+  sel.value = "128";
+  return sel;
+}
+
+async function bajarHlsPopup(url, nombreBase, boton) {
+  const st = $("#sitestatus");
+  boton.disabled = true;
+  const previo = boton.textContent;
+  boton.textContent = "…";
+  st.textContent = "Preparando el video…";
+  const r = await sendBg({ kind: "HLS_DOWNLOAD", url, filename: nombreBase });
+  if (!r?.ok) {
+    boton.disabled = false;
+    boton.textContent = previo;
+    st.textContent = "✗ " + (r?.error || "no se pudo preparar");
+    return;
+  }
+  const fin = await esperarJob(r.jobId, boton);
+  boton.disabled = false;
+  boton.textContent = previo;
+  st.textContent = fin.ok ? "✓ " + (fin.mensaje || "Video guardado") : "✗ " + (fin.error || "falló");
+}
+
+// Una sola caja para todas las plataformas: YouTube, Facebook, Vimeo, X,
+// TikTok, Instagram, Reddit, Dailymotion y cualquier página con video.
+async function cargarSitio(tab) {
+  const box = $("#sitebox");
+  const btns = $("#sitebtns");
+  const nota = $("#sitenote");
+  const st = $("#sitestatus");
+  box.hidden = true;
+  btns.innerHTML = "";
+  nota.textContent = "";
+  if (!tab?.url) return;
+
+  // X tiene su propia caja con lista de videos capturados.
+  if (parseXPostUrl(tab.url)) return;
+
+  st.textContent = "Buscando el video…";
+  let facebook = [];
+  if (esFacebook(tab.url)) {
+    const sitio = await sendTab(tab.id, { kind: "GET_SITE_MEDIA" });
+    facebook = sitio?.facebook?.items || [];
+  }
+
+  const info = await sendBg({
+    kind: "PAGE_MEDIA",
+    url: tab.url,
+    title: tab.title || "",
+    tabId: tab.id,
+    items: allItems,
+    facebook,
+  });
+  if (!info || (!info.video && !info.mp3)) return; // sin caja: queda la lista de abajo
+
+  box.hidden = false;
+  $("#sitetitle").textContent = info.platformName || "Sitio";
+  st.textContent = "Listo";
+  nota.innerHTML = "";
+  if (info.title) nota.innerHTML += "<b>" + escapeHtml(info.title) + "</b>";
+  const meta = [];
+  if (info.duration) meta.push(duracionTexto(info.duration));
+  if (info.video?.quality) meta.push(info.video.quality);
+  if (meta.length) nota.innerHTML += "<br>" + escapeHtml(meta.join(" · "));
+
+  const prefijo = info.platform && info.platform !== "otro" ? info.platform : "video";
+  const base = prefijo + "_" + nombreLimpio(info.title || tab.title || "video", 70);
+  if (info.video) {
+    const hls = info.video.kind === "hls";
+    btns.appendChild(
+      sitioBoton(hls ? "⬇ Video (HLS)" : "⬇ MP4", (b) =>
+        hls
+          ? bajarHlsPopup(info.video.url, base, b)
+          : bajarEnPopup(info.video.url, base + ".mp4", b)
+      )
+    );
+  }
+  if (info.mp3) {
+    const sel = selectorKbps();
+    btns.appendChild(sel);
+    btns.appendChild(sitioBoton("⬇ MP3", (b) => mp3EnPopup(info.mp3.url, base, Number(sel.value), b), "mp3"));
+  }
+  if (info.note) nota.innerHTML += "<br>" + escapeHtml(info.note);
+  if (info.error) nota.innerHTML += "<br>" + escapeHtml(info.error);
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function nombreLimpio(txt, max = 80) {
+  return String(txt || "archivo").replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").trim().slice(0, max) || "archivo";
+}
+
+function duracionTexto(seg) {
+  const n = Number(seg) || 0;
+  if (!n) return "";
+  return n < 60 ? n + " s" : Math.floor(n / 60) + " min";
+}
 
 load(false);

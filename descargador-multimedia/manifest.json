@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Descargador Multimedia Universal",
-  "version": "1.1.2",
-  "description": "Detecta y descarga videos, fotos y audios de cualquier sitio web.",
+  "version": "1.3.1",
+  "description": "Descarga videos de YouTube, Facebook, X, Vimeo, TikTok, Instagram, Reddit, Dailymotion y cualquier web. Convierte a MP3 y une los HLS.",
   "minimum_chrome_version": "109",
   "icons": {
     "16": "icons/icon16.png",
@@ -11,7 +11,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "Descargar fotos y videos",
+    "default_title": "Descargar fotos, videos y MP3",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -26,11 +26,11 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "js": ["fb.js", "platforms.js", "content.js", "widget.js"],
       "run_at": "document_idle",
       "all_frames": true
     }
   ],
-  "permissions": ["downloads", "tabs", "scripting", "webRequest", "contextMenus", "storage"],
+  "permissions": ["downloads", "tabs", "scripting", "webRequest", "contextMenus", "storage", "offscreen"],
   "host_permissions": ["<all_urls>"]
 }

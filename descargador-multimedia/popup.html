@@ -21,12 +21,19 @@
   </div>
   <input id="q" type="search" placeholder="Filtrar por URL…" autocomplete="off">
   <label class="mini"><input type="checkbox" id="hideSmall" checked> Ocultar íconos &lt;80px</label>
+  <label class="mini"><input type="checkbox" id="fabVisible" checked> Botón flotante en la página</label>
 </div>
 <div id="warn" class="warn" hidden></div>
 <section id="xbox" class="xbox" hidden>
   <div class="xbox-top"><strong>X: post detectado</strong><span id="xstatus">Listo</span></div>
   <button id="xdl" class="dl">⬇ Descargar video del post</button>
   <div id="xlist" class="xlist"></div>
+</section>
+
+<section id="sitebox" class="xbox" hidden>
+  <div class="xbox-top"><strong id="sitetitle">Sitio</strong><span id="sitestatus">Listo</span></div>
+  <div id="sitenote" class="sitenote"></div>
+  <div id="sitebtns" class="sitebtns"></div>
 </section>
 
 <main id="grid" class="grid"></main>
@@ -36,7 +43,7 @@
 </div>
 
 <footer>
-  <p class="note">HLS (.m3u8) y DASH (.mpd) descargan la lista, no el video final. Netflix/Spotify/YouTube usan DRM y no se pueden descargar.</p>
+  <p class="note">Los HLS (.m3u8) se bajan enteros y se guardan como .ts o .mp4. DASH solo funciona cuando el sitio da archivos completos (Facebook). Netflix/Spotify usan DRM y no se pueden descargar.</p>
   <button id="test" title="Prueba si la descarga funciona">Probar</button>
   <button id="refresh">↻ Re-escanear</button>
 </footer>
