@@ -67,6 +67,8 @@
     .estado { padding: 8px 12px; color: #93c5fd; font-size: 12px; min-height: 20px; }
     .estado.err { color: #fca5a5; }
     .estado.ok { color: #86efac; }
+    .local { border-top: 1px dashed #334155; margin-top: 10px; padding-top: 8px; }
+    .local .mini { color: #86efac; font-size: 11px; margin-bottom: 6px; }
     .pill { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: #1e293b; color: #94a3b8; white-space: nowrap; flex-shrink: 0; }
     select.pill { cursor: pointer; }
     .menu {
@@ -444,6 +446,56 @@
     return sel;
   }
 
+  function selectorCalidad() {
+    const sel = el("select", "pill");
+    sel.style.cssText = "padding:4px 6px;border-radius:8px;background:#1e293b;color:#cbd5e1;border:0";
+    for (const q of ["360", "720", "1080"]) {
+      const o = document.createElement("option");
+      o.value = q;
+      o.textContent = q + "p";
+      sel.appendChild(o);
+    }
+    sel.value = "720";
+    return sel;
+  }
+
+  // Baja con el servidor local (yt-dlp): sirve para videos largos y MP3 de
+  // cualquier duración. El archivo lo entrega el mismo servidor por loopback.
+  async function bajarLocal(url, formato, calidad, boton) {
+    boton.disabled = true;
+    const previo = boton.textContent;
+    boton.textContent = "…";
+    decir("Preparando en el servidor local…");
+    const r = await sendBg({ kind: "LOCAL_START", url, format: formato, quality: calidad });
+    if (!r?.ok) {
+      boton.disabled = false;
+      boton.textContent = previo;
+      decir("✗ " + (r?.error || "servidor local apagado"), "err");
+      return;
+    }
+    let ultimo = -2;
+    let aviso = "";
+    for (let i = 0; i < 3600; i++) {
+      const st = await sendBg({ kind: "LOCAL_POLL", jobId: r.jobId });
+      if (!st?.ok) { aviso = "✗ " + (st?.error || "se cortó la conexión"); break; }
+      if (st.state === "error") { aviso = "✗ " + (st.error || "falló la descarga"); break; }
+      if (st.state === "done") {
+        const save = await sendBg({ kind: "LOCAL_SAVE", jobId: r.jobId, filename: st.filename });
+        if (save?.ok) decir("Descargando " + (st.filename || "el archivo") + "…", "ok");
+        else aviso = "✗ " + (save?.error || "no se pudo guardar");
+        break;
+      }
+      if (st.progress !== ultimo) {
+        ultimo = st.progress;
+        decir((st.stage || "Descargando") + "… " + (st.progress || 0) + "%");
+      }
+      await new Promise((res) => setTimeout(res, 1200));
+    }
+    boton.disabled = false;
+    boton.textContent = previo;
+    if (aviso) decir(aviso, "err");
+  }
+
   function cortaUrl(u, max = 54) {
     const s = String(u || "");
     return s.length > max ? s.slice(0, max) + "…" : s;
@@ -493,6 +545,29 @@
   }
 
   // ---------- La página actual ----------
+  // Bloque del servidor local. Se muestra también cuando la vía normal falla:
+  // es justamente el caso de los videos largos de YouTube.
+  function agregarLocal(sec, info) {
+    if (!localOk) return;
+    // yt-dlp no puede abrir Facebook sin las cookies de Chrome (la base está
+  // bloqueada mientras el navegador corre). En Facebook manda la vía normal.
+  if (info.platform === "facebook") return;
+  const loc = el("div", "local");
+    loc.appendChild(el("div", "mini", "Servidor local listo: MP4 completo y MP3 de cualquier duración."));
+    const fila = el("div", "btns");
+    const youtube = info.platform === "youtube";
+    if (youtube) {
+      const sel = selectorCalidad();
+      fila.appendChild(sel);
+      fila.appendChild(boton("⬇ MP4 local", (b) => bajarLocal(location.href, "mp4", sel.value, b)));
+    } else {
+      fila.appendChild(boton("⬇ MP4 local", (b) => bajarLocal(location.href, "mp4", "best", b)));
+    }
+    fila.appendChild(boton("⬇ MP3 local", (b) => bajarLocal(location.href, "mp3", "192", b)));
+    loc.appendChild(fila);
+    sec.appendChild(loc);
+  }
+
   function seccionPagina(sitio, info) {
     const sec = el("div", "sec");
     sec.appendChild(el("div", "titulo", info?.platformName || "Esta página"));
@@ -513,6 +588,7 @@
       sec.appendChild(el("div", "sub", info.error || info.note || "No encontré el video. Reproducí el video y reintentá."));
       const listaVacia = listaMedios(items, info);
       if (listaVacia) sec.appendChild(listaVacia);
+      agregarLocal(sec, info);
       return sec;
     }
 
@@ -537,6 +613,9 @@
     if (!info.video && !info.mp3) btns.appendChild(el("span", "pill", "sin archivo directo"));
     sec.appendChild(btns);
 
+    // Servidor local: lo único que baja enteros los videos largos de YouTube.
+    agregarLocal(sec, info);
+
     if (info.note) sec.appendChild(el("div", "sub", info.note));
     const lista = listaMedios(info.sources?.length ? info.sources.concat(items) : items, info);
     if (lista) sec.appendChild(lista);
@@ -544,6 +623,8 @@
   }
 
   let generacion = 0;
+  let localOk = false;
+  let localSalud = null;
 
   async function refrescar() {
     const gen = ++generacion;
@@ -551,14 +632,19 @@
     const sitio = sitioInfo();
     const items = sitio?.items || [];
 
-    const info = await sendBg({
-      kind: "PAGE_MEDIA",
-      url: location.href,
-      title: sitio?.title || document.title,
-      items,
-      facebook: sitio?.facebook?.items || [],
-      video: sitio?.video || null,
-    });
+    const [info, salud] = await Promise.all([
+      sendBg({
+        kind: "PAGE_MEDIA",
+        url: location.href,
+        title: sitio?.title || document.title,
+        items,
+        facebook: sitio?.facebook?.items || [],
+        video: sitio?.video || null,
+      }),
+      sendBg({ kind: "LOCAL_HEALTH" }),
+    ]);
+    localSalud = salud;
+    localOk = !!salud?.ok;
 
     const n = Math.max(items.length, info?.count || 0);
     badge.textContent = String(n);

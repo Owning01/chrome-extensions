@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Descargador Multimedia Universal",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Descarga videos de YouTube, Facebook, X, Vimeo, TikTok, Instagram, Reddit, Dailymotion y cualquier web. Convierte a MP3 y une los HLS.",
   "minimum_chrome_version": "109",
   "icons": {

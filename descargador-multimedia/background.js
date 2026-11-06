@@ -113,6 +113,69 @@ function safeName(txt, max = 80) {
     .slice(0, max) || "archivo";
 }
 
+// --- Servidor local (yt-dlp): baja videos largos que el navegador no puede ---
+const LOCAL_BASE = "http://127.0.0.1:8790";
+
+async function localFetch(path, opt = {}, ms = 5000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(LOCAL_BASE + path, { ...opt, signal: ctrl.signal, cache: "no-store" });
+    const txt = await r.text();
+    let data = null;
+    try { data = JSON.parse(txt); } catch { data = { error: txt.slice(0, 200) }; }
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function localHealth() {
+  const r = await localFetch("/health", {}, 1500);
+  if (!r.ok || !r.data?.ok) return { ok: false, error: r.error || r.data?.error || "servidor local apagado" };
+  return { ok: true, version: r.data.version, ytdlp: r.data.ytdlp, ffmpeg: r.data.ffmpeg };
+}
+
+async function localStart(msg) {
+  const r = await localFetch("/jobs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: msg.url, format: msg.format, quality: msg.quality }),
+  }, 10000);
+  if (!r.ok || !r.data?.ok) return { ok: false, error: r.data?.error || r.error || "no se pudo iniciar" };
+  return { ok: true, jobId: r.data.id };
+}
+
+async function localPoll(jobId) {
+  const r = await localFetch("/jobs/" + encodeURIComponent(jobId), {}, 4000);
+  if (!r.ok || !r.data) return { ok: false, error: r.data?.error || r.error || "sin respuesta" };
+  return { ok: true, ...r.data };
+}
+
+async function localSave(msg, sender) {
+  const j = await localPoll(msg.jobId);
+  if (!j.ok || j.state !== "done") return { ok: false, error: j.error || "el archivo no está listo" };
+  const filename = safeName(msg.filename || j.filename || "video.mp4", 120);
+  return await new Promise((resolve) => {
+    chrome.downloads.download({
+      url: LOCAL_BASE + "/jobs/" + encodeURIComponent(msg.jobId) + "/file",
+      filename,
+      saveAs: false,
+      conflictAction: "uniquify",
+    }, (id) => {
+      if (chrome.runtime.lastError) {
+        resolve({ ok: false, error: chrome.runtime.lastError.message });
+        return;
+      }
+      const tabId = sender?.tab?.id;
+      if (Number.isInteger(tabId)) descargasPendientes.set(id, { tabId, filename });
+      resolve({ ok: true, id, filename });
+    });
+  });
+}
+
 async function ytInfo(url) {
   const id = ytId(url);
   if (!id) return { ok: false, error: "No es una URL de YouTube" };
@@ -124,7 +187,7 @@ async function ytInfo(url) {
     ytCache.set(id, entry);
   }
   const data = entry.data;
-  const { mp4, mp3src } = await ytOptions(data);
+  const { mp4, mp3src, recortado } = await ytOptions(data);
   const title = data?.videoDetails?.title || "video de YouTube";
   const dur = Number(data?.videoDetails?.lengthSeconds || 0);
   return {
@@ -135,7 +198,12 @@ async function ytInfo(url) {
     thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     mp4: mp4[0] || null,
     mp3: mp3src || null,
-    error: mp4.length || mp3src ? null : "YouTube no dio formatos que se puedan bajar enteros",
+    recortado: !!recortado,
+    error: mp4.length || mp3src
+      ? null
+      : recortado
+        ? "YouTube solo entrega un fragmento de este video (límite sin token). No se puede bajar entero."
+        : "YouTube no dio formatos que se puedan bajar enteros",
   };
 }
 
@@ -374,6 +442,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg?.kind === "YT_INFO") {
     ytInfo(msg.url).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
+  if (msg?.kind === "LOCAL_HEALTH") {
+    localHealth().then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
+  if (msg?.kind === "LOCAL_START") {
+    localStart(msg).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
+  if (msg?.kind === "LOCAL_POLL") {
+    localPoll(msg.jobId).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
+  if (msg?.kind === "LOCAL_SAVE") {
+    localSave(msg, sender).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) }));
     return true;
   }
   if (msg?.kind === "FB_RESOLVE") {

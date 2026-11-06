@@ -51,19 +51,23 @@ function ytSize(f) {
   return n > 0 ? n : 0;
 }
 
-// ¿La URL entrega el archivo completo? YouTube recorta a ~1 MB las URLs
-// sin token: se comprueba con un rango abierto (bytes=0-).
+// ¿La URL entrega el archivo completo? YouTube recorta a ~1,8 MB las URLs
+// sin token: se comprueba con un rango abierto (bytes=0-) y se lee el tamaño
+// total de Content-Range. Devuelve { ok, total }.
 async function ytProbe(url) {
-  if (!url) return false;
+  if (!url) return { ok: false, total: 0 };
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 12000);
   try {
     const res = await fetch(url, { headers: { Range: "bytes=0-" }, signal: ctrl.signal });
     const ok = res.status === 200 || res.status === 206;
+    const cr = res.headers.get("content-range") || "";
+    const m = cr.match(/\/(\d+)\s*$/);
+    const total = m ? Number(m[1]) : Number(res.headers.get("content-length") || 0);
     ctrl.abort(); // corta el cuerpo: solo queríamos las cabeceras
-    return ok;
+    return { ok, total };
   } catch {
-    return false;
+    return { ok: false, total: 0 };
   } finally {
     clearTimeout(t);
   }
@@ -139,6 +143,7 @@ function ytHeight(quality) {
 // para convertir a MP3. Las pruebas van en paralelo: una sola ida y vuelta.
 async function ytOptions(data) {
   const all = ytFormats(data);
+  const dur = Number(data?.videoDetails?.lengthSeconds || 0);
   const progressive = all.filter((f) => f.kind === "progressive" && f.container === "mp4");
   const videoOnly = all.filter((f) => f.kind === "video" && f.container === "mp4");
   const audio = all.filter((f) => f.kind === "audio");
@@ -155,24 +160,39 @@ async function ytOptions(data) {
   const ok = new Map();
   todos.forEach((f, i) => ok.set(f, pruebas[i]));
 
+  // Un video real no baja de ~50 kbps ni un audio de ~24 kbps. Si el total que
+  // declara el servidor es menor, la URL es un fragmento (YouTube sin token).
+  const entero = (f) => {
+    const p = ok.get(f);
+    if (!p?.ok) return false;
+    const minimo = dur * (f.kind === "audio" ? 3000 : 6250);
+    return !p.total || !minimo || p.total >= minimo;
+  };
+  const recortado = todos.some((f) => {
+    const p = ok.get(f);
+    if (!p?.ok || !p.total) return false;
+    const minimo = dur * (f.kind === "audio" ? 3000 : 6250);
+    return minimo > 0 && p.total < minimo;
+  });
+
   const mp4 = [];
   for (const f of candsProg) {
-    if (ok.get(f)) { mp4.push({ ...f, note: "con audio" }); break; }
+    if (entero(f)) { mp4.push({ ...f, note: "con audio" }); break; }
   }
   if (!mp4.length) {
     for (const f of candsVideo) {
-      if (ok.get(f)) { mp4.push({ ...f, note: "sin audio" }); break; }
+      if (entero(f)) { mp4.push({ ...f, note: "sin audio" }); break; }
     }
   }
 
   let mp3src = null;
   for (const f of candsAudio) {
-    if (ok.get(f)) { mp3src = f; break; }
+    if (entero(f)) { mp3src = f; break; }
   }
   if (!mp3src && mp4.length && mp4[0].kind === "progressive") {
     // Sin audio suelto descargable: se saca el audio del MP4 con audio.
     mp3src = { ...mp4[0], fromVideo: true };
   }
 
-  return { mp4, mp3src };
+  return { mp4, mp3src, recortado };
 }

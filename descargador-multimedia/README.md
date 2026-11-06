@@ -12,6 +12,16 @@ Convierte a MP3 y baja MP4 de YouTube y Facebook, con un botón dentro de la mis
 - Resuelve `blob:` y `data:` descargando desde la pestaña.
 - Badge con la cantidad de medios detectados.
 
+## Lo nuevo (1.4.0)
+
+- **Servidor local para YouTube**: un proceso en Go (`local/dm-local.exe`) usa `yt-dlp` y
+  `ffmpeg` para bajar el video completo y unirlo con el audio. La extensión lo detecta en
+  `http://127.0.0.1:8790` y muestra los botones **⬇ MP4 local** y **⬇ MP3 local**.
+- Sirve para videos de cualquier duración. Probado con uno de 65 min: 186.425.828 bytes,
+  640x360, H.264 + AAC, 3953 s. El MP3 salió a 192 kbps.
+- Si el servidor no está corriendo, el panel funciona igual que antes y no muestra esa sección.
+- El servidor escucha sólo en loopback y no acepta pedidos de páginas web comunes.
+
 ## Lo nuevo (1.3.1)
 
 - **Facebook, video correcto**: la página trae varios videos a la vez (el que se reproduce y el
@@ -86,6 +96,23 @@ El MP3 no se arma con una API de YouTube: se arma en el navegador.
 5. Si instalaste con la pestaña ya abierta y sale vacío, apretá "Re-escanear" (el panel inyecta el detector solo) o recargá la página.
 6. El buscador filtra por URL de archivo. No pegues ahí el link del post: eso filtra todo a 0.
 
+### Servidor local (opcional, para YouTube completo)
+
+```powershell
+cd local
+.\instalar.ps1
+```
+
+Eso compila `bin/dm-local.exe`, lo arranca y deja un acceso directo en Inicio.
+La extensión lo detecta sola. Para sacarlo: `.\desinstalar.ps1`.
+
+Necesita `yt-dlp` y `ffmpeg` en el PATH (o pasar `--ytdlp` y `--ffmpeg`).
+
+Los botones locales aparecen en YouTube y en el resto de los sitios que `yt-dlp`
+entiende. En Facebook no se muestran: `yt-dlp` no puede abrir la página sin las
+cookies de Chrome, y Chrome bloquea su base mientras está abierto. Ahí funciona la
+vía normal del panel.
+
 ## Videos de X
 
 En un post de X el panel muestra una sección dedicada:
@@ -110,7 +137,9 @@ El estado dice qué hizo: "Descargando…", "✓ Guardado en Descargas" o el mot
 
 - **YouTube y calidad**: sin token de PO, YouTube deja bajar el formato progresivo (360p con audio).
   Los formatos de solo video (1080p y superiores) a veces se pueden bajar, pero sin audio:
-  en ese caso el MP4 va aparte del MP3.
+  en ese caso el MP4 va aparte del MP3. Para el video completo con audio, usá el servidor local.
+- **Servidor local**: usa `yt-dlp`, así que hereda sus límites. No baja contenido con DRM ni
+  videos privados sin sesión. Ocupa disco mientras descarga y borra los temporales a las 3 horas.
 - **MP3**: tarda. El codificador puro JS va a ~12x el tiempo real (10 min de audio ≈ 50 s).
 - **HLS (.m3u8)**: se unen los segmentos en el navegador (`.ts`, o `.mp4` si es fMP4). El resultado
   es un archivo que la mayoría de los reproductores abre; para remuxearlo a MP4 usa
@@ -127,6 +156,7 @@ El estado dice qué hizo: "Descargando…", "✓ Guardado en Descargas" o el mot
 | `widget.js` | Botón y panel dentro de la página (shadow DOM) |
 | `background.js` | Captura de red, badge, descargas, YouTube/Facebook, trabajos MP3 |
 | `yt.js` | Player de YouTube (InnerTube) y elección de formatos |
+| `local/` | Servidor en Go: `yt-dlp` + `ffmpeg` para videos completos |
 | `fb.js` | Facebook: `progressive_urls`, MPD embebido, filtro por `efg`/duración |
 | `platforms.js` | Detección de sitio, parsers (X, Vimeo, Reddit, TikTok, Instagram, Twitch) y HLS |
 | `resolvers.js` | Resolutores por sitio y respaldo genérico (DOM + red) |
