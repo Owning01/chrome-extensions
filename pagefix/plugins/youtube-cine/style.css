@@ -10,7 +10,8 @@ html.pf-cine-on {
   left: 0;
   width: 0;
   height: 0;
-  background: #000;
+  /* YouTube pisa `background` con una regla propia; por eso el !important. */
+  background-color: #000 !important;
   z-index: 2147482000;
   opacity: 0;
   transition: opacity 180ms ease;
@@ -34,14 +35,14 @@ html.pf-cine-on .pf-cine-scrim {
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.62);
+  background-color: rgba(0, 0, 0, 0.62) !important;
   color: #fff;
   cursor: pointer;
   z-index: 2147482100;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(8px);
   transition:
-    background 140ms ease,
+    background-color 140ms ease,
     color 140ms ease,
     opacity 140ms ease,
     transform 140ms ease;
@@ -51,7 +52,7 @@ html.pf-cine-on .pf-cine-scrim {
 .pf-cine-toggle:hover,
 .pf-cine-toggle:focus-visible {
   opacity: 1;
-  background: rgba(0, 0, 0, 0.86);
+  background-color: rgba(0, 0, 0, 0.86) !important;
   outline: none;
 }
 
@@ -59,8 +60,9 @@ html.pf-cine-on .pf-cine-scrim {
   transform: scale(0.94);
 }
 
-.pf-cine-toggle[aria-pressed="true"] {
-  background: #fff;
+.pf-cine-toggle[aria-pressed="true"],
+.pf-cine-toggle[aria-pressed="true"]:hover {
+  background-color: #ffffff !important;
   color: #0f0f0f;
   border-color: transparent;
   opacity: 1;

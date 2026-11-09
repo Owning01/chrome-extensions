@@ -102,6 +102,9 @@ Un cambio: `id`, `title`, `type`, `enabled`, `host`, `includeSubdomains`,
   diálogos son `<dialog>` propios.
 - YouTube exige Trusted Types: `innerHTML` lanza error. El icono del plugin se
   arma con `createElementNS`.
+- YouTube pisa `background` de un `div` con una regla propia. En el CSS del plugin
+  el color va como `background-color: #000 !important`, si no los paneles quedan
+  transparentes.
 - Cambiar `manifest.json` no recarga la extensión. Hay que tocar **Recargar** en
   `chrome://extensions` o reiniciar Chrome; el content script nuevo no aparece
   solo.
