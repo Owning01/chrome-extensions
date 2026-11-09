@@ -10,6 +10,8 @@
   const PF = globalThis.PF;
   if (!PF) return;
 
+  const PLUGIN_KEY = "pagefix:plugins";
+
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
 
@@ -81,6 +83,7 @@
   let host = "";
   let followActive = true;
   let jsStatus = { jsAvailable: false, jsErrors: {}, version: "" };
+  let pluginStates = {};
   let editing = null;
   let editingId = null;
   let opsDraft = [];
@@ -206,13 +209,20 @@
       await refreshContext({ initial: true });
       await loadState();
       await refreshStatus();
+      await refreshPlugins();
       render();
     })();
 
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== "local" || !changes[PF.KEY]) return;
-      state = PF.normalizeState(changes[PF.KEY].newValue);
-      render();
+      if (area !== "local") return;
+      if (changes[PF.KEY]) {
+        state = PF.normalizeState(changes[PF.KEY].newValue);
+        render();
+      }
+      if (changes[PLUGIN_KEY]) {
+        pluginStates = changes[PLUGIN_KEY].newValue || {};
+        renderPlugins();
+      }
     });
 
     chrome.tabs.onActivated.addListener(() => {
@@ -268,7 +278,34 @@
     clearPreview();
     await refreshContext();
     await refreshStatus();
+    await refreshPlugins();
     render();
+  }
+
+  async function refreshPlugins() {
+    const response = await send({ type: "pf:panel", action: "plugins" });
+    pluginStates = response?.ok && response.states ? response.states : {};
+    renderPlugins();
+  }
+
+  async function setPlugin(plugin, enabled) {
+    const response = await send({
+      type: "pf:panel",
+      action: "set-plugin",
+      id: plugin.id,
+      enabled,
+    });
+    if (!response?.ok) {
+      toast(errorText(response?.error));
+      return;
+    }
+    pluginStates = { ...pluginStates, [plugin.id]: enabled };
+    renderPlugins();
+    toast(
+      enabled
+        ? `${plugin.name}: prendido. Recargá la pestaña.`
+        : `${plugin.name}: apagado. Recargá la pestaña.`,
+    );
   }
 
   async function refreshStatus() {
@@ -293,9 +330,53 @@
   function render() {
     renderSitePicker();
     renderHeader();
+    renderPlugins();
     renderList();
     renderBanner();
     renderSettingsStatus();
+  }
+
+  function renderPlugins() {
+    const box = $("#pluginsBox");
+    const list = $("#pluginsList");
+    if (!box || !list) return;
+
+    const catalog = globalThis.PFPlugins;
+    const site = activeHost || host;
+    const plugins = catalog && site ? catalog.forHost(site) : [];
+
+    if (!plugins.length) {
+      box.hidden = true;
+      list.replaceChildren();
+      return;
+    }
+
+    box.hidden = false;
+    list.replaceChildren(
+      ...plugins.map((plugin) => {
+        const on = pluginStates[plugin.id] !== false;
+        const input = node("input", { type: "checkbox", checked: on });
+        input.addEventListener("change", () => {
+          void setPlugin(plugin, input.checked);
+        });
+        return node(
+          "div",
+          { class: "plugin-item" },
+          node(
+            "div",
+            { class: "plugin-text" },
+            node("p", { class: "plugin-name", text: plugin.name }),
+            node("p", { class: "plugin-desc", text: plugin.description }),
+          ),
+          node(
+            "label",
+            { class: "switch", title: on ? "Apagar plugin" : "Prender plugin" },
+            input,
+            node("span", { class: "slider", "aria-hidden": "true" }),
+          ),
+        );
+      }),
+    );
   }
 
   function renderSitePicker() {

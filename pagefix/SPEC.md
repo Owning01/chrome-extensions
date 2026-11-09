@@ -156,6 +156,38 @@ Requisito: `chrome.userScripts` necesita el permiso `userScripts` y, en Chrome
 138 o posterior, el interruptor **"Permitir scripts de usuario"** en los detalles
 de la extensión. Sin eso, CSS y DOM siguen funcionando; JS no.
 
+### 3.4 Plugins
+
+Un plugin es una función empaquetada para un sitio, con interruptor propio. No es
+un cambio de usuario: no aparece en la lista, no gasta el cupo del agente y no
+necesita **Permitir scripts de usuario**.
+
+```js
+{
+  id: "youtube-cine",
+  name: "Modo cine en YouTube",
+  description: "Oscurece todo lo que rodea al video.",
+  host: "youtube.com",
+  includeSubdomains: false,
+  pathPrefix: "/watch",
+  style: "style.css",
+  script: "script.js"
+}
+```
+
+- El catálogo vive en `plugins/registry.js`.
+- `content/plugins.js` corre en los hosts declarados en el manifest y le pide al
+  service worker que inyecte el CSS y el JS del plugin prendido.
+- La inyección usa `chrome.scripting.insertCSS` y `chrome.scripting.executeScript`
+  con `world: "ISOLATED"`. El service worker valida host y ruta contra el
+  catálogo antes de inyectar.
+- El CSS se inserta con `origin: "USER"`, así gana ante una regla del sitio de
+  igual especificidad.
+- Estado aparte, sin tocar `pagefix:v1`:
+  `chrome.storage.local["pagefix:plugins"] = { "youtube-cine": true }`.
+- Sin la clave, el plugin está prendido. El panel escribe `false` para apagarlo.
+- Apagar no retira lo ya inyectado: hay que recargar la pestaña.
+
 ## 4. Almacenamiento
 
 `chrome.storage.local`, clave `pagefix:v1`:

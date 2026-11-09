@@ -14,6 +14,7 @@ No hace falta servidor, API key ni cuenta.
 | CSS | Ocultar la columna de tendencias de X. | Al instante y en cada carga. |
 | DOM | Borrar el banner de cookies o cambiar un texto. | Al instante y en cada carga. |
 | JS | Poner el foco en el buscador al entrar. | En la próxima carga. |
+| Plugin | Modo cine en YouTube. | Al cargar el sitio, si el interruptor está prendido. |
 
 Los cambios viven en `chrome.storage.local`. No hay requests de red, telemetría
 ni sincronización en la nube.
@@ -90,6 +91,21 @@ pestaña activa.
 **Ejecutar una vez** corre el código en la pestaña sin guardarlo. **Guardar**
 registra la regla para la próxima carga.
 
+## Plugins
+
+Un plugin es una función empaquetada para un sitio: su propio CSS y JS, con un
+interruptor en el panel. No ocupa la lista de cambios, no gasta el cupo del
+agente y no necesita **Permitir scripts de usuario**.
+
+| Plugin | Dónde | Qué hace |
+|---|---|---|
+| Modo cine en YouTube | `youtube.com/watch` | Oscurece todo lo que rodea al video. Botón flotante y `Shift+D`. |
+
+El interruptor aparece en el panel cuando la pestaña activa es del sitio del
+plugin. Apagarlo pide recargar la pestaña.
+
+Para crear uno nuevo, mirá [`plugins/README.md`](plugins/README.md).
+
 ## Integración con el agente
 
 El agente prueba el cambio en vivo y, si el usuario lo quiere conservar, lo
@@ -155,7 +171,7 @@ próxima carga.
 ## Permisos
 
 ```json
-"permissions": ["storage", "sidePanel", "userScripts"],
+"permissions": ["storage", "sidePanel", "userScripts", "scripting"],
 "host_permissions": ["http://*/*", "https://*/*"],
 "minimum_chrome_version": "138"
 ```
@@ -165,6 +181,7 @@ próxima carga.
 | `storage` | Guardar cambios, ajustes y papelera. |
 | `sidePanel` | La interfaz. |
 | `userScripts` | Registrar reglas JS sin `eval`. |
+| `scripting` | Inyectar el CSS y el JS de cada plugin. |
 | `host_permissions` | Inyectar el content script y correr las reglas JS. |
 
 No se piden `tabs`, `scripting`, `webNavigation` ni `unlimitedStorage`. El
@@ -193,8 +210,8 @@ node scripts/check.mjs
 node scripts/smoke.mjs
 ```
 
-- `node --test`: 24 pruebas de validación, almacenamiento, papelera, import/export
-  y user scripts.
+- `node --test`: 29 pruebas de validación, almacenamiento, papelera, import/export,
+  user scripts y plugins.
 - `node scripts/check.mjs`: revisa el manifest y los archivos que referencia.
 - `node scripts/smoke.mjs`: abre Chrome real con un perfil nuevo, carga la
   extensión, enciende **Permitir scripts de usuario**, y prueba CSS, DOM, JS,
@@ -208,9 +225,12 @@ pagefix/
   background.js          service worker: storage, cola, badge, puente,
                          registro de user scripts
   content/boot.js        document_start: CSS, DOM, toast, puente
+  content/plugins.js     document_idle: pide inyectar los plugins prendidos
   lib/rules.js           validación, host, rutas, fingerprint, user scripts
   lib/store.js           estado, cola de escritura, papelera, import/export
   panel/                 panel lateral (HTML, CSS, JS)
+  plugins/registry.js    catálogo de plugins
+  plugins/youtube-cine/  modo cine: oscurece alrededor del video
   icons/                 16, 32, 48, 128
   test/                  node:test, sin dependencias
   scripts/check.mjs      manifest y archivos

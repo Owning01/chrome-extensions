@@ -10,7 +10,7 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["storage", "sidePanel", "userScripts"],
+  "permissions": ["storage", "sidePanel", "userScripts", "scripting"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background.js"
@@ -32,6 +32,12 @@
       "matches": ["http://*/*", "https://*/*"],
       "js": ["lib/rules.js", "content/boot.js"],
       "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["plugins/registry.js", "content/plugins.js"],
+      "run_at": "document_idle",
       "all_frames": false
     }
   ]

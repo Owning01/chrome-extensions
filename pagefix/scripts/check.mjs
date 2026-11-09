@@ -69,6 +69,46 @@ for (const page of pages) {
   }
 }
 
+// plugins: el catálogo tiene que apuntar a archivos existentes y a un loader
+// que corra en el host declarado.
+check("plugins/registry.js", "el catálogo de plugins");
+const registryFile = join(ROOT, "plugins", "registry.js");
+if (existsSync(registryFile)) {
+  const source = readFileSync(registryFile, "utf8");
+  let registry = null;
+  try {
+    registry = new Function(
+      "globalThis",
+      "self",
+      `${source}\n;return globalThis.PFPlugins;`,
+    )({}, {});
+  } catch (error) {
+    problems.push(`el catálogo de plugins no se puede evaluar: ${error.message}`);
+  }
+
+  if (!registry) {
+    problems.push("el catálogo de plugins no expone PFPlugins");
+  } else {
+    const ids = new Set();
+    for (const plugin of registry.list()) {
+      if (!plugin.id) problems.push("un plugin no tiene id");
+      if (ids.has(plugin.id)) problems.push(`id de plugin repetido: ${plugin.id}`);
+      ids.add(plugin.id);
+      check(`plugins/${plugin.id}/${plugin.style}`, `el CSS del plugin ${plugin.id}`);
+      check(`plugins/${plugin.id}/${plugin.script}`, `el JS del plugin ${plugin.id}`);
+      const pattern = `https://www.${plugin.host}/*`;
+      const covered = (manifest.content_scripts || []).some(
+        (entry) =>
+          (entry.js || []).includes("content/plugins.js") &&
+          (entry.matches || []).includes(pattern),
+      );
+      if (!covered) {
+        problems.push(`ningún content script corre el loader de plugins en ${pattern}`);
+      }
+    }
+  }
+}
+
 if (problems.length) {
   for (const problem of problems) console.error(`✖ ${problem}`);
   process.exit(1);

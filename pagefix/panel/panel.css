@@ -350,6 +350,56 @@ button:disabled {
   flex: 1;
 }
 
+.plugins {
+  padding: 0 16px 12px;
+}
+
+.plugins-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.plugin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plugin-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.plugin-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.plugin-name {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.plugin-desc {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.plugin-item .switch {
+  flex: none;
+}
+
 .list {
   flex: 1;
   overflow-y: auto;

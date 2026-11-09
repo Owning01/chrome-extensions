@@ -4,7 +4,7 @@
  * Es el único que escribe el estado. También registra los user scripts de las
  * reglas JS, mantiene el badge y atiende al content script y al panel.
  */
-importScripts("lib/rules.js", "lib/store.js");
+importScripts("lib/rules.js", "lib/store.js", "plugins/registry.js");
 
 const PF = self.PF;
 const PFStore = self.PFStore;
@@ -20,6 +20,7 @@ const store = PFStore.createStore({
   onChange: () => scheduleRefresh(),
 });
 
+const PLUGIN_KEY = "pagefix:plugins";
 const tabSites = new Map();
 const bridgeRate = new Map();
 const jsErrors = new Map();
@@ -215,6 +216,10 @@ async function handleMessage(message, sender) {
     return handleBridge(message, tab, tabHost);
   }
 
+  if (message.type === "pf:load-plugin") {
+    return loadPlugin(message, tab, tabHost);
+  }
+
   if (message.type === "pf:status") {
     jsAvailable = await probeUserScripts();
     if (jsAvailable) scheduleRefresh();
@@ -366,6 +371,17 @@ async function handlePanel(message, tab) {
       const result = await store.saveSettings(message.settings);
       return result.ok ? { ok: true } : { ok: false, error: result.error };
     }
+    case "plugins": {
+      return { ok: true, states: await readPluginStates() };
+    }
+    case "set-plugin": {
+      const id = String(message.id || "").trim();
+      if (!id) return { ok: false, error: "plugin-invalid" };
+      const states = await readPluginStates();
+      states[id] = Boolean(message.enabled);
+      await chrome.storage.local.set({ [PLUGIN_KEY]: states });
+      return { ok: true, id, enabled: states[id] };
+    }
     case "reorder": {
       const result = await store.reorder(message.id, message.beforeId || null);
       return result.ok ? { ok: true } : { ok: false, error: result.error };
@@ -401,6 +417,55 @@ async function handlePanel(message, tab) {
     }
     default:
       return { ok: false, error: "action-invalid" };
+  }
+}
+
+async function loadPlugin(message, tab, host) {
+  if (!tab || !tab.id) return { ok: false, error: "tab-invalid" };
+  const catalog = self.PFPlugins;
+  if (!catalog) return { ok: false, error: "plugins-unavailable" };
+
+  const id = String(message.id || "").trim();
+  const plugin = catalog.get(id);
+  if (!plugin) return { ok: false, error: "plugin-invalid" };
+
+  let pathname = "/";
+  try {
+    pathname = new URL(tab.url || tab.pendingUrl || "").pathname || "/";
+  } catch {
+    pathname = "/";
+  }
+  const allowed = catalog
+    .forHost(host)
+    .some((item) => item.id === id && catalog.pathMatches(item.pathPrefix, pathname));
+  if (!allowed) return { ok: false, error: "plugin-host-mismatch" };
+
+  const base = `plugins/${id}/`;
+  try {
+    await chrome.scripting.insertCSS({
+      target: { tabId: tab.id },
+      files: [base + plugin.style],
+      origin: "USER",
+    });
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: [base + plugin.script],
+      world: "ISOLATED",
+      injectImmediately: true,
+    });
+    return { ok: true, id };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+}
+
+async function readPluginStates() {
+  try {
+    const stored = await chrome.storage.local.get(PLUGIN_KEY);
+    const value = stored[PLUGIN_KEY];
+    return value && typeof value === "object" ? { ...value } : {};
+  } catch {
+    return {};
   }
 }
 

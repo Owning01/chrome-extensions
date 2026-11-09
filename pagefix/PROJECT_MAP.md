@@ -8,15 +8,19 @@ persona los controla desde un panel lateral.
 
 | Archivo | Rol |
 |---|---|
-| `manifest.json` | MV3 0.1.0. Permisos: `storage`, `sidePanel`, `userScripts`. `host_permissions`: `http://*/*`, `https://*/*`. Mínimo Chrome 138. |
+| `manifest.json` | MV3 0.1.0. Permisos: `storage`, `sidePanel`, `userScripts`, `scripting`. `host_permissions`: `http://*/*`, `https://*/*`. Mínimo Chrome 138. |
 | `background.js` | Service worker: cola de escritura, badge, mensajes del panel y del content script, puente `pf:bridge`, registro de user scripts (`chrome.userScripts`), pausas. |
 | `content/boot.js` | `document_start` en todas las páginas: `<style>` por sitio, ops DOM con diario de deshacer, `MutationObserver`, toast, puente `postMessage`, reaplicación en SPA. |
+| `content/plugins.js` | `document_idle` en los hosts con plugin: lee el interruptor y pide al service worker que inyecte CSS y JS. |
+| `plugins/registry.js` | Catálogo de plugins. UMD; también corre en Node. |
+| `plugins/youtube-cine/` | Modo cine: oscurece todo menos el video en `/watch`. |
 | `lib/rules.js` | Validación y normalización, match de host/ruta, fingerprint, generación de CSS y de user scripts, `publicChange`, `exportState`. UMD; también corre en Node. |
 | `lib/store.js` | Estado, cola serializada, papelera (30 días/100), import/export, `importJson`. |
 | `panel/` | Panel lateral: lista, editor CSS/DOM/JS, probar, ajustes, papelera, import/export. |
 | `icons/` | 16, 32, 48, 128. Generados por `scripts/make-icons.mjs`. |
 | `test/rules.test.mjs` | 15 casos: validación, match, CSS, JS, user scripts, estado. |
 | `test/store.test.mjs` | 9 casos: upsert, papelera, pausas, orden, import, cola. |
+| `test/plugins.test.mjs` | 5 casos: catálogo, archivos, host, ruta. |
 | `scripts/check.mjs` | Manifest y archivos referenciados. |
 | `scripts/smoke.mjs` | Chrome real: carga la extensión, enciende el toggle de user scripts, prueba CSS/DOM/JS/recarga/puente/panel. |
 | `README.md` | Instalación, uso, protocolo del agente, pruebas. |
@@ -44,6 +48,10 @@ persona los controla desde un panel lateral.
 - **Escrituras serializadas:** todas pasan por una cola en `lib/store.js`; dos
   pestañas no pisan el mismo objeto.
 - **Papelera:** borrar mueve a `trash`; se poda a 30 días o 100 entradas.
+- **Plugins** son módulos nativos: `plugins/registry.js` los declara, el loader
+  pide al service worker y este inyecta con `chrome.scripting`. No pasan por
+  `chrome.userScripts`, así que no dependen del toggle de Chrome. Estado aparte
+  en `chrome.storage.local["pagefix:plugins"]`.
 - **Sin bundler:** JS clásico y UMD, igual que el resto del repo.
 
 ## Storage
@@ -72,7 +80,7 @@ Un cambio: `id`, `title`, `type`, `enabled`, `host`, `includeSubdomains`,
 
 ## Comandos
 
-- Tests: `node --test` (24).
+- Tests: `node --test` (29).
 - Manifest: `node scripts/check.mjs`.
 - Chrome real: `node scripts/smoke.mjs`.
 - Íconos: `node scripts/make-icons.mjs`.
@@ -92,3 +100,8 @@ Un cambio: `id`, `title`, `type`, `enabled`, `host`, `includeSubdomains`,
   `www.127.0.0.1` (bug encontrado por el smoke).
 - `window.confirm`/`window.prompt` no son confiables en el panel lateral: los
   diálogos son `<dialog>` propios.
+- YouTube exige Trusted Types: `innerHTML` lanza error. El icono del plugin se
+  arma con `createElementNS`.
+- Cambiar `manifest.json` no recarga la extensión. Hay que tocar **Recargar** en
+  `chrome://extensions` o reiniciar Chrome; el content script nuevo no aparece
+  solo.

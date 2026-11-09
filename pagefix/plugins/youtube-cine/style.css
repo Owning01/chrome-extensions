@@ -1,0 +1,74 @@
+/* Modo cine: cuatro paneles negros alrededor del video. */
+
+html.pf-cine-on {
+  overflow: hidden !important;
+}
+
+.pf-cine-scrim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  background: #000;
+  z-index: 2147482000;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  cursor: zoom-out;
+  will-change: transform, width, height;
+}
+
+html.pf-cine-on .pf-cine-scrim {
+  opacity: 1;
+}
+
+.pf-cine-toggle {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  cursor: pointer;
+  z-index: 2147482100;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease,
+    transform 140ms ease;
+  opacity: 0.5;
+}
+
+.pf-cine-toggle:hover,
+.pf-cine-toggle:focus-visible {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.86);
+  outline: none;
+}
+
+.pf-cine-toggle:active {
+  transform: scale(0.94);
+}
+
+.pf-cine-toggle[aria-pressed="true"] {
+  background: #fff;
+  color: #0f0f0f;
+  border-color: transparent;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-cine-scrim,
+  .pf-cine-toggle {
+    transition: none;
+  }
+}
