@@ -400,6 +400,168 @@ button:disabled {
   flex: none;
 }
 
+/* --- OpenCode en el panel ------------------------------------------------- */
+
+body.oc-open #app {
+  display: none;
+}
+
+.oc {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.oc[hidden] {
+  display: none;
+}
+
+.oc-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+
+.oc-title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.oc-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.oc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.oc-status[data-state="ok"] .oc-dot {
+  background: #22c55e;
+}
+
+.oc-status[data-state="error"] .oc-dot {
+  background: var(--danger);
+}
+
+.oc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+
+.oc-form[hidden] {
+  display: none;
+}
+
+.oc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.oc-field input {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    11px/1 ui-monospace,
+    "Cascadia Mono",
+    Consolas,
+    monospace;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.oc-field input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.oc-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.oc-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.oc-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+.oc-hint code {
+  font-size: 10px;
+}
+
+.oc-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.oc-stage iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--bg);
+}
+
+.oc-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg);
+}
+
+.oc-empty[hidden] {
+  display: none;
+}
+
+.oc-empty p {
+  margin: 0;
+}
+
 .list {
   flex: 1;
   overflow-y: auto;

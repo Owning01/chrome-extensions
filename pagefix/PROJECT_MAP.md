@@ -17,7 +17,7 @@ persona los controla desde un panel lateral.
 | `lib/rules.js` | Validación y normalización, match de host/ruta, fingerprint, generación de CSS y de user scripts, `publicChange`, `exportState`. UMD; también corre en Node. |
 | `lib/store.js` | Estado, cola serializada, papelera (30 días/100), import/export, `importJson`. |
 | `panel/` | Panel lateral: lista, editor CSS/DOM/JS, probar, ajustes, papelera, import/export. |
-| `panel/opencode.html` | Pestaña con la GUI web oficial de OpenCode embebida en un iframe. |
+| `panel/opencode-panel.js` | Vista de OpenCode dentro del panel: iframe a la GUI oficial, detección y token. |
 | `icons/` | 16, 32, 48, 128. Generados por `scripts/make-icons.mjs`. |
 | `test/rules.test.mjs` | 15 casos: validación, match, CSS, JS, user scripts, estado. |
 | `test/store.test.mjs` | 9 casos: upsert, papelera, pausas, orden, import, cola. |
@@ -53,9 +53,11 @@ persona los controla desde un panel lateral.
   pide al service worker y este inyecta con `chrome.scripting`. No pasan por
   `chrome.userScripts`, así que no dependen del toggle de Chrome. Estado aparte
   en `chrome.storage.local["pagefix:plugins"]`.
-- **OpenCode** se embebe, no se reimplementa: el panel abre `panel/opencode.html`,
-  que prueba `/api/info` y carga la GUI oficial en un iframe. Sin CORS ni proxy,
-  porque la GUI y la API comparten origen. En Chrome no se puede lanzar el
+- **OpenCode** se embebe, no se reimplementa: `panel/opencode-panel.js` muestra la
+  GUI oficial en un iframe dentro del panel lateral. Sin CORS ni proxy, porque la
+  GUI y la API comparten origen. La API pide Basic auth: la vista guarda
+  `{url, token}` en `chrome.storage.local["pagefix:opencode"]` y carga la GUI con
+  `?auth_token=base64("opencode:<token>")`. En Chrome no se puede lanzar el
   proceso, así que si no hay servidor se muestra el comando.
 - **Sin bundler:** JS clásico y UMD, igual que el resto del repo.
 

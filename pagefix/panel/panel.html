@@ -85,6 +85,61 @@
       </footer>
     </div>
 
+    <section id="opencodeView" class="oc" hidden aria-label="OpenCode">
+      <header class="oc-bar">
+        <button id="ocBack" class="icon-btn" type="button" aria-label="Volver a PageFix">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <span class="oc-title">OpenCode</span>
+        <span id="ocStatus" class="oc-status">
+          <span class="oc-dot" aria-hidden="true"></span>
+          <span id="ocStatusText">Sin conectar</span>
+        </span>
+        <button id="ocConfig" class="icon-btn" type="button" aria-label="Conexión" title="Conexión">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" />
+            <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <form id="ocForm" class="oc-form" hidden>
+        <label class="oc-field">
+          <span>Servidor</span>
+          <input id="ocUrl" type="text" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:4098" />
+        </label>
+        <label class="oc-field">
+          <span>Token</span>
+          <input id="ocToken" type="password" spellcheck="false" autocomplete="off" placeholder="password de service.json" />
+        </label>
+        <div class="oc-actions">
+          <button type="submit" class="primary small">Conectar</button>
+          <button id="ocDetect" type="button" class="ghost small">Detectar</button>
+        </div>
+        <p id="ocError" class="oc-error" hidden></p>
+        <p class="oc-hint">
+          El token está en
+          <code>%USERPROFILE%\.config\opencode\service.json</code>.
+        </p>
+      </form>
+
+      <div class="oc-stage">
+        <iframe
+          id="ocFrame"
+          title="OpenCode"
+          allow="clipboard-read; clipboard-write"
+          referrerpolicy="no-referrer"
+        ></iframe>
+        <div id="ocEmpty" class="oc-empty">
+          <p>Sin conexión con OpenCode.</p>
+          <p class="muted">Arrancá <code>opencode serve</code> o abrí la app de escritorio.</p>
+          <button id="ocOpenConfig" class="primary small" type="button">Configurar</button>
+        </div>
+      </div>
+    </section>
+
     <input id="importFile" type="file" accept="application/json,.json" hidden />
 
     <dialog id="editor" class="sheet">
@@ -321,5 +376,6 @@
     <script src="../lib/rules.js"></script>
     <script src="../plugins/registry.js"></script>
     <script src="panel.js"></script>
+    <script src="opencode-panel.js"></script>
   </body>
 </html>

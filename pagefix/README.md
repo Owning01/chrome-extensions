@@ -108,19 +108,24 @@ Para crear uno nuevo, mirá [`plugins/README.md`](plugins/README.md).
 
 ## OpenCode
 
-El botón **OpenCode** del panel abre la GUI web oficial de OpenCode en una
-pestaña de Chrome. PageFix no dibuja una interfaz propia: embebe la que sirve
-`opencode serve`, igual que la extensión de VS Code.
+El botón **OpenCode** del panel abre la GUI web oficial dentro del panel lateral.
+PageFix no dibuja una interfaz propia: embebe la que sirve `opencode serve`,
+igual que la extensión de VS Code. Arriba queda una barra mínima para volver y
+para configurar la conexión.
 
-1. Arrancá el servidor con `opencode serve`, o abrí la app de escritorio de
-   OpenCode, que ya lo levanta.
-2. Tocá **OpenCode** en el panel de PageFix.
-3. PageFix prueba `127.0.0.1:4098` y otros puertos comunes. Si no encuentra
-   ninguno, muestra el comando y un campo para escribir la URL.
+La API de OpenCode pide Basic auth, así que la vista necesita el token del
+servicio:
 
-La última URL que funcionó se guarda en
-`chrome.storage.local["pagefix:opencode:url"]`. La pestaña necesita
-`host_permissions` sobre `http://*/*`, que la extensión ya tiene.
+1. Abrí `%USERPROFILE%\.config\opencode\service.json` y copiá el valor de
+   `password`.
+2. En el panel, tocá **OpenCode**, pegá el token y tocá **Conectar**.
+
+PageFix prueba `/api/info` en `4098`, `4096`, `4097`, `4099` y `4100`. Si pegás
+una URL con `?auth_token=`, extrae el token solo.
+
+La URL y el token se guardan en `chrome.storage.local["pagefix:opencode"]`, solo
+en esta máquina. La vista necesita `host_permissions` sobre `http://*/*`, que la
+extensión ya tiene.
 
 ## Integración con el agente
 

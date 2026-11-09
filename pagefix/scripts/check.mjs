@@ -53,7 +53,7 @@ for (const match of background.matchAll(/importScripts\(([^)]+)\)/g)) {
   }
 }
 
-const pages = [manifest.side_panel?.default_path, "panel/opencode.html"].filter(Boolean);
+const pages = [manifest.side_panel?.default_path].filter(Boolean);
 for (const page of pages) {
   check(page, "una página");
   if (!existsSync(join(ROOT, page))) continue;
@@ -104,6 +104,29 @@ if (existsSync(registryFile)) {
       );
       if (!covered) {
         problems.push(`ningún content script corre el loader de plugins en ${pattern}`);
+      }
+    }
+  }
+}
+
+// Los scripts del panel tienen que referenciar ids que existan en panel.html.
+const panelHtmlPath = join(ROOT, "panel", "panel.html");
+if (existsSync(panelHtmlPath)) {
+  const panelHtml = readFileSync(panelHtmlPath, "utf8");
+  for (const file of ["panel.js", "opencode-panel.js"]) {
+    const full = join(ROOT, "panel", file);
+    if (!existsSync(full)) continue;
+    const source = readFileSync(full, "utf8");
+    const ids = new Set();
+    for (const match of source.matchAll(/(?<!\$)\$\("#?([a-zA-Z][a-zA-Z0-9_-]*)"\)/g)) {
+      ids.add(match[1]);
+    }
+    for (const match of source.matchAll(/getElementById\("([a-zA-Z][a-zA-Z0-9_-]*)"\)/g)) {
+      ids.add(match[1]);
+    }
+    for (const id of ids) {
+      if (!new RegExp(`id="${id}"`).test(panelHtml)) {
+        problems.push(`panel/${file} usa #${id}, que no existe en panel.html`);
       }
     }
   }

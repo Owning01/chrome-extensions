@@ -1502,9 +1502,6 @@
   function bind() {
     $("#settingsBtn").addEventListener("click", openSettings);
     $("#newBtn").addEventListener("click", () => openEditor(null));
-    $("#opencodeBtn").addEventListener("click", () => {
-      void chrome.tabs.create({ url: chrome.runtime.getURL("panel/opencode.html") });
-    });
     $("#reloadBtn").addEventListener("click", async () => {
       if (!tabId) return;
       try {
