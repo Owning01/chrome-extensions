@@ -53,7 +53,7 @@ for (const match of background.matchAll(/importScripts\(([^)]+)\)/g)) {
   }
 }
 
-const pages = [manifest.side_panel?.default_path].filter(Boolean);
+const pages = [manifest.side_panel?.default_path, "panel/opencode.html"].filter(Boolean);
 for (const page of pages) {
   check(page, "una página");
   if (!existsSync(join(ROOT, page))) continue;

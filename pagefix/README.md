@@ -106,6 +106,22 @@ plugin. Apagarlo pide recargar la pestaña.
 
 Para crear uno nuevo, mirá [`plugins/README.md`](plugins/README.md).
 
+## OpenCode
+
+El botón **OpenCode** del panel abre la GUI web oficial de OpenCode en una
+pestaña de Chrome. PageFix no dibuja una interfaz propia: embebe la que sirve
+`opencode serve`, igual que la extensión de VS Code.
+
+1. Arrancá el servidor con `opencode serve`, o abrí la app de escritorio de
+   OpenCode, que ya lo levanta.
+2. Tocá **OpenCode** en el panel de PageFix.
+3. PageFix prueba `127.0.0.1:4098` y otros puertos comunes. Si no encuentra
+   ninguno, muestra el comando y un campo para escribir la URL.
+
+La última URL que funcionó se guarda en
+`chrome.storage.local["pagefix:opencode:url"]`. La pestaña necesita
+`host_permissions` sobre `http://*/*`, que la extensión ya tiene.
+
 ## Integración con el agente
 
 El agente prueba el cambio en vivo y, si el usuario lo quiere conservar, lo
