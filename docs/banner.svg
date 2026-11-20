@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="420" viewBox="0 0 1600 420" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">Extensiones y herramientas</title>
+  <desc id="banner-desc">Portada del repositorio: diez proyectos para Chrome y el escritorio.</desc>
+
+  <rect width="1600" height="420" fill="#111317"/>
+
+  <g>
+    <circle cx="1296" cy="200" r="142" fill="#e0a44e"/>
+    <circle cx="1360" cy="158" r="126" fill="#111317"/>
+  </g>
+
+  <g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <circle cx="100" cy="86" r="5" fill="#e0a44e"/>
+    <text x="118" y="93" font-size="19" fill="#a3a8b0">Chrome, Manifest V3 y otras herramientas locales</text>
+
+    <text x="96" y="200" font-size="78" font-weight="700" letter-spacing="-1.5" fill="#f2f3f5">Extensiones</text>
+    <text x="96" y="282" font-size="78" font-weight="700" letter-spacing="-1.5" fill="#f2f3f5">y herramientas</text>
+
+    <text x="96" y="336" font-size="24" fill="#a3a8b0">Diez proyectos, cada uno en su carpeta.</text>
+  </g>
+
+  <line x1="96" y1="368" x2="1504" y2="368" stroke="#242a31" stroke-width="1"/>
+
+  <text x="96" y="400" font-size="16" fill="#868c95"
+        font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">Owning01 / chrome-extensions</text>
+</svg>
