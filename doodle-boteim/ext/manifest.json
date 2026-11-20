@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "boteim",
+  "version": "1.4.2",
+  "description": "helper local",
+  "host_permissions": ["https://doodleshooter.vercel.app/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://doodleshooter.vercel.app/*"],
+      "js": ["hook-start.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://doodleshooter.vercel.app/*"],
+      "js": ["inject.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["page-loader.js", "boteim-page.js"],
+      "matches": ["https://doodleshooter.vercel.app/*"]
+    }
+  ]
+}
