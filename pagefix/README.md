@@ -127,6 +127,10 @@ La URL y el token se guardan en `chrome.storage.local["pagefix:opencode"]`, solo
 en esta máquina. La vista necesita `host_permissions` sobre `http://*/*`, que la
 extensión ya tiene.
 
+El botón de clip de la barra copia `[título](url)` de la pestaña activa. Después
+se pega en el chat con `Ctrl+V`. No se puede escribir dentro del iframe: la GUI
+es otro origen y no expone una API para insertar texto.
+
 ## Integración con el agente
 
 El agente prueba el cambio en vivo y, si el usuario lo quiere conservar, lo

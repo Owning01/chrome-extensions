@@ -1,41 +1,48 @@
+/* Paleta de OpenCode (variables --v2 del servidor). */
 :root {
   color-scheme: light dark;
-  --bg: #f6f7f9;
+  --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #f1f4f7;
-  --text: #111827;
-  --muted: #64748b;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --accent: #0f766e;
-  --accent-strong: #115e59;
-  --accent-soft: #ccfbf1;
-  --danger: #b91c1c;
-  --danger-soft: #fee2e2;
-  --warn: #a16207;
-  --warn-soft: #fef3c7;
-  --shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  --surface-2: #f2f2f2;
+  --text: #161616;
+  --muted: #5c5c5c;
+  --border: rgba(0, 0, 0, 0.1);
+  --border-strong: rgba(0, 0, 0, 0.2);
+  --accent: #3b5cf6;
+  --accent-hover: #0b34f4;
+  --accent-strong: #0b34f4;
+  --accent-soft: #ecf1fe;
+  --danger: #b82d35;
+  --danger-bg: #d92e3c;
+  --danger-soft: #fceceb;
+  --warn: #cb9f34;
+  --warn-soft: #fefaec;
+  --ok: #2eaf5a;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
   --radius: 12px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b1220;
-    --surface: #111827;
-    --surface-2: #0f1a2c;
-    --text: #e5e7eb;
-    --muted: #94a3b8;
-    --border: #1f2937;
-    --border-strong: #334155;
-    --accent: #2dd4bf;
-    --accent-strong: #14b8a6;
-    --accent-soft: #134e4a;
-    --danger: #f87171;
-    --danger-soft: #451a1a;
-    --warn: #fbbf24;
-    --warn-soft: #422006;
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    --bg: #080808;
+    --surface: #161616;
+    --surface-2: #2e2e2e;
+    --text: #fafafa;
+    --muted: #aeaeae;
+    --border: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(255, 255, 255, 0.2);
+    --accent: #3b5cf6;
+    --accent-hover: #3250df;
+    --accent-strong: #c3d4fd;
+    --accent-soft: #021945;
+    --danger: #f17471;
+    --danger-bg: #d92e3c;
+    --danger-soft: #461516;
+    --warn: #f2cf76;
+    --warn-soft: #4b4025;
+    --ok: #6bd586;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -111,7 +118,7 @@ button:disabled {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  color: var(--accent);
+  color: var(--accent-strong);
   background: var(--accent-soft);
   flex: none;
 }
@@ -304,19 +311,13 @@ button:disabled {
 
 .primary {
   background: var(--accent);
-  color: #042f2e;
+  color: #ffffff;
   border-color: var(--accent);
 }
 
-@media (prefers-color-scheme: light) {
-  .primary {
-    color: #ffffff;
-  }
-}
-
 .primary:hover {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .ghost {
@@ -337,9 +338,9 @@ button:disabled {
 }
 
 .danger-btn {
-  background: var(--danger);
+  background: var(--danger-bg);
   color: #fff;
-  border-color: var(--danger);
+  border-color: var(--danger-bg);
 }
 
 .danger-btn:hover {
@@ -452,7 +453,7 @@ body.oc-open #app {
 }
 
 .oc-status[data-state="ok"] .oc-dot {
-  background: #22c55e;
+  background: var(--ok);
 }
 
 .oc-status[data-state="error"] .oc-dot {

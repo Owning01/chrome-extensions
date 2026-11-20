@@ -22,6 +22,7 @@
   const empty = $("ocEmpty");
   const statusEl = $("ocStatus");
   const statusText = $("ocStatusText");
+  const attachBtn = $("ocAttach");
   const trigger = $("opencodeBtn");
 
   if (!view || !frame || !trigger) return;
@@ -29,10 +30,23 @@
   let current = { url: "", token: "" };
   let connected = false;
   let busy = false;
+  let statusTimer = 0;
 
   function setStatus(state, text) {
     statusEl.dataset.state = state;
     statusText.textContent = text;
+  }
+
+  function flash(text) {
+    const previous = {
+      state: statusEl.dataset.state || "",
+      text: statusText.textContent,
+    };
+    clearTimeout(statusTimer);
+    setStatus("ok", text);
+    statusTimer = setTimeout(() => {
+      setStatus(previous.state, previous.text);
+    }, 2400);
   }
 
   function showError(message) {
@@ -178,6 +192,62 @@
     empty.hidden = false;
   }
 
+  async function activePageLink() {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      if (!tab) return null;
+      const url = tab.url || tab.pendingUrl || "";
+      if (!/^https?:\/\//i.test(url)) return null;
+      return { url, title: String(tab.title || "").trim() || url };
+    } catch {
+      return null;
+    }
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.top = "-1000px";
+      document.body.appendChild(area);
+      area.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
+      }
+      area.remove();
+      return ok;
+    }
+  }
+
+  async function attachPage() {
+    const page = await activePageLink();
+    if (!page) {
+      flash("Abrí una página web y reintentá");
+      return;
+    }
+    const title =
+      page.title.length > 120 ? page.title.slice(0, 117) + "…" : page.title;
+    const ok = await copyText(`[${title}](${page.url})`);
+    if (!ok) {
+      flash("No se pudo copiar");
+      return;
+    }
+    flash("Link copiado. Pegalo con Ctrl+V");
+    try {
+      frame.contentWindow?.focus();
+    } catch {
+      /* sin foco entre orígenes */
+    }
+  }
+
   async function open() {
     document.body.classList.add("oc-open");
     view.hidden = false;
@@ -210,6 +280,10 @@
   });
 
   $("ocBack").addEventListener("click", close);
+
+  attachBtn.addEventListener("click", () => {
+    void attachPage();
+  });
 
   $("ocConfig").addEventListener("click", () => {
     form.hidden = !form.hidden;

@@ -17,7 +17,7 @@ persona los controla desde un panel lateral.
 | `lib/rules.js` | Validación y normalización, match de host/ruta, fingerprint, generación de CSS y de user scripts, `publicChange`, `exportState`. UMD; también corre en Node. |
 | `lib/store.js` | Estado, cola serializada, papelera (30 días/100), import/export, `importJson`. |
 | `panel/` | Panel lateral: lista, editor CSS/DOM/JS, probar, ajustes, papelera, import/export. |
-| `panel/opencode-panel.js` | Vista de OpenCode dentro del panel: iframe a la GUI oficial, detección y token. |
+| `panel/opencode-panel.js` | Vista de OpenCode dentro del panel: iframe a la GUI oficial, detección, token y copia del link de la pestaña activa. |
 | `icons/` | 16, 32, 48, 128. Generados por `scripts/make-icons.mjs`. |
 | `test/rules.test.mjs` | 15 casos: validación, match, CSS, JS, user scripts, estado. |
 | `test/store.test.mjs` | 9 casos: upsert, papelera, pausas, orden, import, cola. |
@@ -59,6 +59,11 @@ persona los controla desde un panel lateral.
   `{url, token}` en `chrome.storage.local["pagefix:opencode"]` y carga la GUI con
   `?auth_token=base64("opencode:<token>")`. En Chrome no se puede lanzar el
   proceso, así que si no hay servidor se muestra el comando.
+- **Link de la página:** el botón de clip lee la pestaña activa con
+  `chrome.tabs.query` (funciona por `host_permissions`, sin permiso `tabs`) y
+  copia `[título](url)`. No se puede insertar en el iframe: es otro origen.
+- **Paleta:** los colores del panel salen de las variables `--v2` de OpenCode
+  (grey, blue, red, green). Claro y oscuro siguen `prefers-color-scheme`.
 - **Sin bundler:** JS clásico y UMD, igual que el resto del repo.
 
 ## Storage
