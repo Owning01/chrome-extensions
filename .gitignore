@@ -29,3 +29,7 @@ openher-mcp/
 # IDEs
 .vscode/
 .idea/
+
+# Releases y binarios locales
+*.apk
+bloqueador-app/release/
