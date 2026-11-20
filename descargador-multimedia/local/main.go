@@ -36,7 +36,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 	"unicode/utf8"
 )
@@ -110,7 +109,7 @@ func main() {
 		logPath = filepath.Join(dir, "dm-local.log")
 	}
 	if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
-		log.SetOutput(io.MultiWriter(ignoreErrors{os.Stdout}, f))
+		log.SetOutput(io.MultiWriter(os.Stdout, f))
 		defer f.Close()
 	}
 
@@ -351,12 +350,6 @@ func (s *Server) run(j *Job, audioBitrate string) {
 	args = append(args, "-o", filepath.Join(s.dir, j.ID+".%(ext)s"), "--", j.URL)
 
 	cmd := exec.Command(s.ytdlp, args...)
-	// Sin ventana: yt-dlp y su ffmpeg son hijos del servidor y no deben abrir
-	// consolas sobre el navegador del usuario.
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		HideWindow:    true,
-		CreationFlags: 0x08000000, // CREATE_NO_WINDOW
-	}
 	env := os.Environ()
 	if s.ffmpeg != "" {
 		env = append(env, "PATH="+filepath.Dir(s.ffmpeg)+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -716,11 +709,7 @@ func cors(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 	}
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Access-Control-Request-Private-Network")
-	// Chrome puede exigir este encabezado cuando una extensión llama a loopback.
-	if r.Header.Get("Access-Control-Request-Private-Network") == "true" {
-		w.Header().Set("Access-Control-Allow-Private-Network", "true")
-	}
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 	w.Header().Set("Vary", "Origin")
 }
 
@@ -755,13 +744,6 @@ func logRequests(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 		log.Printf("%s %s (%s)", r.Method, r.URL.Path, time.Since(start).Round(time.Millisecond))
 	})
-}
-
-type ignoreErrors struct{ w io.Writer }
-
-func (i ignoreErrors) Write(p []byte) (int, error) {
-	i.w.Write(p)
-	return len(p), nil
 }
 
 func orDash(s string) string {

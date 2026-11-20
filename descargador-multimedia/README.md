@@ -108,11 +108,6 @@ La extensión lo detecta sola. Para sacarlo: `.\desinstalar.ps1`.
 
 Necesita `yt-dlp` y `ffmpeg` en el PATH (o pasar `--ytdlp` y `--ffmpeg`).
 
-Los botones locales aparecen en YouTube y en el resto de los sitios que `yt-dlp`
-entiende. En Facebook no se muestran: `yt-dlp` no puede abrir la página sin las
-cookies de Chrome, y Chrome bloquea su base mientras está abierto. Ahí funciona la
-vía normal del panel.
-
 ## Videos de X
 
 En un post de X el panel muestra una sección dedicada:
