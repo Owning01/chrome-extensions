@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Modo Oscuro</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <span class="mark" aria-hidden="true"></span>
+        <div class="titles">
+          <h1>Modo Oscuro</h1>
+          <p id="status" class="status">Cargando</p>
+        </div>
+        <button
+          id="power"
+          class="power"
+          type="button"
+          role="switch"
+          aria-checked="true"
+          aria-label="Activar Modo Oscuro en todo el navegador"
+        >
+          <span class="power-knob" aria-hidden="true"></span>
+        </button>
+      </header>
+
+      <section class="panel" id="panel" aria-labelledby="site-title">
+        <div class="site-head">
+          <h2 id="site-title">Este sitio</h2>
+          <span class="host" id="host">cargando</span>
+        </div>
+
+        <fieldset class="seg" id="engine">
+          <legend class="sr-only">Motor en este sitio</legend>
+          <input type="radio" name="engine" id="e-auto" value="auto" />
+          <label for="e-auto">Auto</label>
+          <input type="radio" name="engine" id="e-filtro" value="filtro" />
+          <label for="e-filtro">Filtro</label>
+          <input type="radio" name="engine" id="e-nativo" value="nativo" />
+          <label for="e-nativo">Nativo</label>
+          <input type="radio" name="engine" id="e-off" value="apagado" />
+          <label for="e-off">Apagado</label>
+        </fieldset>
+
+        <p class="note" id="note"></p>
+
+        <div class="slider">
+          <div class="slider-head">
+            <label for="brightness">Brillo</label>
+            <output id="brightness-out" for="brightness">100%</output>
+          </div>
+          <input type="range" id="brightness" min="50" max="150" step="1" value="100" />
+        </div>
+
+        <div class="slider">
+          <div class="slider-head">
+            <label for="contrast">Contraste</label>
+            <output id="contrast-out" for="contrast">100%</output>
+          </div>
+          <input type="range" id="contrast" min="50" max="150" step="1" value="100" />
+        </div>
+
+        <details class="more">
+          <summary>Más ajustes</summary>
+          <div class="slider">
+            <div class="slider-head">
+              <label for="sepia">Sepia</label>
+              <output id="sepia-out" for="sepia">0%</output>
+            </div>
+            <input type="range" id="sepia" min="0" max="100" step="1" value="0" />
+          </div>
+          <div class="slider">
+            <div class="slider-head">
+              <label for="saturation">Saturación</label>
+              <output id="saturation-out" for="saturation">100%</output>
+            </div>
+            <input type="range" id="saturation" min="0" max="200" step="1" value="100" />
+          </div>
+          <div class="slider">
+            <div class="slider-head">
+              <label for="warm">Luz cálida</label>
+              <output id="warm-out" for="warm">0%</output>
+            </div>
+            <input type="range" id="warm" min="0" max="100" step="1" value="0" />
+          </div>
+          <div class="slider">
+            <div class="slider-head">
+              <label for="dim">Atenuar</label>
+              <output id="dim-out" for="dim">0%</output>
+            </div>
+            <input type="range" id="dim" min="0" max="60" step="1" value="0" />
+          </div>
+        </details>
+
+        <div class="checks">
+          <label class="check">
+            <input type="checkbox" id="invertMedia" />
+            <span>Mantener fotos y videos con su color</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" id="oled" />
+            <span>Negro puro en pantallas OLED</span>
+          </label>
+        </div>
+
+        <button id="reset-site" class="link" type="button" hidden>
+          Restablecer este sitio
+        </button>
+      </section>
+
+      <footer class="foot">
+        <button id="pause" class="btn" type="button">Pausar aquí</button>
+        <button id="options" class="btn" type="button">Ajustes</button>
+      </footer>
+
+      <p class="tip"><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> alterna este sitio</p>
+    </main>
+
+    <script src="../lib/settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
