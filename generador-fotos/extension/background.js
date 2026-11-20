@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 46;
+const CODE_VERSION = 47;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -366,7 +366,7 @@ async function waitForAnswer(tabId, timeoutMs) {
 // Flow ignora los eventos sintéticos: el texto y el Enter van por el API debugger,
 // que produce eventos confiables (isTrusted). Se adjunta solo para enviar y se suelta.
 
-const FLOW_SCRIPT_VERSION = 40;
+const FLOW_SCRIPT_VERSION = 41;
 
 const FLOW_TAB_KEY = "flowTabId";
 

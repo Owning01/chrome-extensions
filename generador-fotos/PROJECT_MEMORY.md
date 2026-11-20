@@ -76,3 +76,13 @@
   respondía y la escritura fallaba. Ahora `cdpAbrir` la verifica y la vuelve a tomar.
 - **Pendiente**: el modelo nunca cambia (la app siempre usa Nano Banana 2.1 en modo
   Agente) y el panel no es de fiar; el prompt es el canal que el agente lee.
+
+## 2026-10-27 — Flow pasó a inglés y el sistema decía "el texto no entró"
+- Síntoma: todo pedido fallaba con `el texto no entró en la caja de texto`, aunque el texto SÍ estaba en el composer (medido con `/flow/state`: `composerText` traía el prompt).
+- Causa: la interfaz de Flow cambió de idioma sola (español a inglés) en la misma sesión. Los botones se buscaban por `aria-label` en español (`Iniciar generación`, `Detener`, `Activador de ajustes`, `Añadir ingredientes`). En inglés la búsqueda devolvía null, `submitDisponible` quedaba `false` y la verificación de la escritura lo leía como que el texto no había entrado. El envío nunca ocurría.
+- Arreglo (`extension/flow.js`): expresiones bilingües `RE_ENVIAR`, `RE_DETENER`, `RE_AJUSTES`, `RE_INGREDIENTES` y el helper `porAria()`. Cubre `generating()`, `tapaBoton()`, `submitBox()`, `abrirPanelAjustes()`, `cerrarPanelAjustes()`, `botonAjustes()`, `openIngredients()`, `canSubmit` y `submitDisponible`.
+- Además `submitBox()` avisa cuando el botón quedó fuera del viewport: con la pestaña oculta el composer puede estar en `y = -41` y un clic con coordenadas negativas no cae en ningún lado. Ahora se va directo al Enter.
+- Versiones subidas: `FLOW_SCRIPT_VERSION` 40 a 41 (en `flow.js` y `background.js`) y `CODE_VERSION` 46 a 47.
+- Bug del puente (`bridge.py`): `_read_json()` devolvía una cadena cuando el cuerpo era JSON válido pero no un objeto (una cadena JSON entrecomillada, que es lo que produce `ConvertTo-Json` en PowerShell) y el handler se caía con `AttributeError: 'str' object has no attribute 'get'`. Ahora cae a `{}`.
+- Trampa: el puente que corre es un PyInstaller congelado (`GeneradorFotos/_internal`), no `bridge.py`. Los cambios en `bridge.py` NO llegan hasta reiniciar con `python launcher.py --data ... --profile ... --downloads ...`. El proceso congelado tampoco tenía la expiración de pendientes, y un sondeo fallido dejó un pendiente zombie que daba 409 para siempre.
+- Verificación: generación real en 53 s (1376x768, Nano Banana 2.1, 16:9). Queda un aviso menor: `ajustes: el panel de ajustes no abrió` (el panel no se abre, pero el modelo y la proporción ya estaban puestos y el metadato del lote confirma que se usaron).

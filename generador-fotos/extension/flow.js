@@ -3,7 +3,7 @@
    Flow ignora los eventos sintéticos. Acá solo se lee estado y se capturan imágenes. */
 (() => {
   "use strict";
-  const FLOW_SCRIPT_VERSION = 40;
+  const FLOW_SCRIPT_VERSION = 41;
   // Si ya está cargada la versión correcta, no hago nada.
   if (window.__flowbridgeVersion === FLOW_SCRIPT_VERSION) return;
   window.__flowbridgeVersion = FLOW_SCRIPT_VERSION;
@@ -28,6 +28,20 @@
       new RegExp(label, "i").test(b.getAttribute("aria-label") || "")
     ) || null;
 
+  // La interfaz de Flow cambia de idioma sola (medido: pasó de español a inglés
+  // en la misma cuenta y la misma sesión). Un label en un solo idioma se rompe
+  // callado: submitDisponible queda false, el sistema cree que el texto no entró
+  // y la generación nunca arranca. Siempre las dos formas.
+  const RE_ENVIAR = /iniciar generación|generar|enviar|start generation|generate|submit|send/i;
+  const RE_DETENER = /detener|^stop|stop generating/i;
+  const RE_AJUSTES = /activador de ajustes|ajustes de generación|settings trigger|^settings$/i;
+  const RE_INGREDIENTES = /añadir ingredientes|add ingredients|ingredients/i;
+
+  // Busca un botón por su aria-label con la expresión ya armada.
+  const porAria = (re) =>
+    [...document.querySelectorAll("button,[role='button']")]
+      .find((b) => re.test((b.getAttribute("aria-label") || "").trim())) || null;
+
   // Texto de un elemento, sirva o no el layout: innerText devuelve "" si el elemento
   // no se está dibujando (pestaña oculta) y ahí no se puede leer nada.
   const texto = (el) => {
@@ -37,7 +51,7 @@
   };
 
   const composer = () => document.querySelector('div[role="textbox"][contenteditable="true"]');
-  const generating = () => !!document.querySelector('button[aria-label="Detener"]');
+  const generating = () => !!porAria(RE_DETENER);
   const projectId = () => (location.href.match(/\/project\/([0-9a-f-]{36})/i) || [])[1] || null;
 
   // --- Imágenes generadas ---
@@ -225,8 +239,7 @@
   // panel abierto se come el Enter. Se mide de verdad, con elementFromPoint, en vez
   // de suponer por selectores.
   function tapaBoton() {
-    const b = [...document.querySelectorAll("button,[role='button']")]
-      .find((x) => /iniciar generación|generar|enviar|send/i.test(x.getAttribute("aria-label") || ""));
+    const b = porAria(RE_ENVIAR);
     if (!b) return { hay: false, motivo: "sin botón" };
     const r = b.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return { hay: false, motivo: "botón no visible" };
@@ -284,8 +297,7 @@
   // .click() de codigo lo abre igual. Se espera a que aparezcan los radios: la
   // primera vez tardo mas de 800 ms y por eso el codigo viejo nunca los encontraba.
   async function abrirPanelAjustes() {
-    const b = [...document.querySelectorAll("button,[role='button']")]
-      .find((x) => /activador de ajustes/i.test(x.getAttribute("aria-label") || ""));
+    const b = porAria(RE_AJUSTES);
     if (!b) return { ok: false, error: "no encontré el botón de ajustes" };
     // Si ya estaba abierto (alguien lo dejo a la mano), se cierra primero: el
     // ciclo tiene que ser siempre el mismo (cerrado -> abrir -> leer -> cambiar
@@ -306,8 +318,7 @@
     try {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true }));
     } catch { /* sigue */ }
-    const b = [...document.querySelectorAll("button,[role='button']")]
-      .find((x) => /activador de ajustes/i.test(x.getAttribute("aria-label") || ""));
+    const b = porAria(RE_AJUSTES);
     if (b) { try { b.click(); } catch { /* sigue */ } }
   }
 
@@ -527,10 +538,11 @@
     const porNombre = todos.find((b) => {
       const a = (b.getAttribute("aria-label") || "").trim().toLowerCase();
       const t = (b.textContent || "").trim().toLowerCase();
-      return a === "ajustes" || t === "ajustes" || a === "ver ajustes" || /ajustes de generaci/.test(a);
+      return a === "ajustes" || t === "ajustes" || a === "ver ajustes" || a === "settings" ||
+        /ajustes de generaci|settings/.test(a);
     });
     if (porNombre && vis(porNombre)) return porNombre;
-    const oculto = todos.find((b) => /activador de ajustes/i.test(b.getAttribute("aria-label") || ""));
+    const oculto = todos.find((b) => RE_AJUSTES.test((b.getAttribute("aria-label") || "").trim()));
     return oculto || porNombre || null;
   }
 
@@ -676,11 +688,16 @@
   // Centro del botón de enviar, en píxeles del viewport. Sirve para el clic real
   // por CDP cuando la tecla Enter no alcanza.
   function submitBox() {
-    const b = [...document.querySelectorAll("button,[role='button']")]
-      .find((x) => /iniciar generación|generar|enviar|send/i.test(x.getAttribute("aria-label") || ""));
+    const b = porAria(RE_ENVIAR);
     if (!b) return { ok: false, error: "no encontré el botón de enviar" };
     const r = b.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return { ok: false, error: "el botón de enviar no está visible" };
+    // Con la pestaña oculta el composer puede quedar por encima del viewport
+    // (medido: y = -41). Un clic con coordenadas negativas no cae en ningún
+    // lado: mejor decirlo y que el llamador use el Enter.
+    if (r.top + r.height / 2 < 0 || r.left + r.width / 2 < 0) {
+      return { ok: false, error: "el botón de enviar quedó fuera del viewport" };
+    }
     const habilitado = !b.disabled && b.getAttribute("aria-disabled") !== "true";
     return {
       ok: true,
@@ -691,7 +708,7 @@
 
   // Abre el menú de "Añadir ingredientes" para poder adjuntar una imagen.
   function openIngredients() {
-    const b = btn("Añadir ingredientes");
+    const b = porAria(RE_INGREDIENTES);
     if (!b) return { ok: false, error: "no encontré el botón de ingredientes" };
     b.click();
     return { ok: true };
@@ -749,8 +766,8 @@
         hasComposer: !!c,
         composerText: (c ? c.innerText : "").trim().slice(0, 80),
         generating: generating(),
-        canSubmit: !!btn("Iniciar generación"),
-        submitDisponible: (() => { const b = btn("Iniciar generación"); return b ? !b.disabled && b.getAttribute("aria-disabled") !== "true" : false; })(),
+        canSubmit: !!porAria(RE_ENVIAR),
+        submitDisponible: (() => { const b = porAria(RE_ENVIAR); return b ? !b.disabled && b.getAttribute("aria-disabled") !== "true" : false; })(),
         // Un panel abierto tapa el botón de enviar: Enter y clic se pierden ahí.
         overlayAbierto: overlayAbierto(),
         // Mientras carga, Flow muestra un "Cargando" animado y el composer no sirve:
@@ -806,7 +823,7 @@
         hasComposer: !!c,
         text: t.slice(0, 80),
         vacio: !t,
-        submitDisponible: (() => { const b = btn("Iniciar generación"); return b ? !b.disabled && b.getAttribute("aria-disabled") !== "true" : false; })(),
+        submitDisponible: (() => { const b = porAria(RE_ENVIAR); return b ? !b.disabled && b.getAttribute("aria-disabled") !== "true" : false; })(),
         generating: generating(),
         cargando: [...document.querySelectorAll('[role="progressbar"],mat-progress-spinner,mat-spinner,.mat-mdc-progress-spinner')].filter(vis).length > 0,
         tapa: tapaBoton(),

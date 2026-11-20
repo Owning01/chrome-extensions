@@ -68,7 +68,16 @@ El panel de ajustes es `<flow-prompt-box-settings class="settings-content-overla
 ## Trampas (las que están escritas en el código)
 
 - La versión del script de Flow se declara en **dos** archivos (`background.js` y `flow.js`):
-  si quedan distintas, la pestaña se recarga en bucle.
+  si quedan distintas, la pestaña se recarga en bucle. Hoy: `FLOW_SCRIPT_VERSION` 41 y
+  `CODE_VERSION` 47.
+- **Los `aria-label` de Flow están en los dos idiomas**: la app cambió de español a inglés
+  sola, en la misma cuenta y sesión. Un selector en un solo idioma no falla con error, falla
+  callado: `submitDisponible` queda `false` y el sistema dice "el texto no entró". Los
+  botones se buscan con `porAria(RE_ENVIAR|RE_DETENER|RE_AJUSTES|RE_INGREDIENTES)`.
+- El puente que corre es un **PyInstaller congelado** (`GeneradorFotos/_internal`): editar
+  `bridge.py` no cambia nada hasta reiniciar con `python launcher.py --data ... --profile ...
+  --downloads ...`. El exe no tiene la expiración de pendientes, así que un pendiente
+  zombie da 409 para siempre y solo se va reiniciando el proceso.
 - Los archivos son **CRLF**: un parche en LF no matchea y `str.replace` falla en silencio.
   Los scripts de parche abortan si el conteo de coincidencias no es el esperado.
 - `innerText` devuelve "" sin layout (pestaña oculta): usar `textContent`.

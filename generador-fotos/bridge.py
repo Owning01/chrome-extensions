@@ -674,6 +674,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                 data = json.loads(raw.decode("utf-8-sig"))
             except (json.JSONDecodeError, UnicodeDecodeError):
                 data = {}
+        # Un cuerpo que es JSON válido pero no un objeto (una cadena suelta, una
+        # lista) rompía el handler con AttributeError: 'str' object has no attribute
+        # 'get'. Pasó con un POST armado desde PowerShell, que convierte el objeto
+        # en su texto JSON.
+        if not isinstance(data, dict):
+            data = {}
         self._json_cache = data
         return data
 
