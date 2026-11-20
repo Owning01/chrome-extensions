@@ -1,0 +1,189 @@
+:root {
+  --x-pf-card: #16181c;
+  --x-pf-border: #2f3336;
+  --x-pf-muted: #71767b;
+  --x-pf-deck: #000000;
+  --x-pf-text: #e7e9ea;
+}
+html[style*="color-scheme: light"] {
+  --x-pf-card: #ffffff;
+  --x-pf-border: #eff3f4;
+  --x-pf-muted: #536471;
+  --x-pf-deck: #f7f9f9;
+  --x-pf-text: #0f1419;
+}
+
+html.x-pf-deck,
+    html.x-pf-deck body {
+      overflow: hidden !important;
+      height: 100vh !important;
+    }
+    html.x-pf-deck header[role="banner"],
+    html.x-pf-deck [data-testid="sidebarColumn"] {
+      display: none !important;
+    }
+    html.x-pf-deck main,
+    html.x-pf-deck main > div,
+    html.x-pf-deck [data-testid="primaryColumn"] {
+      width: 100vw !important;
+      max-width: none !important;
+    }
+    html.x-pf-deck [data-testid="primaryColumn"] > div {
+      width: 100% !important;
+    }
+    html.x-pf-deck [data-testid="primaryColumn"] > div > div:has([data-testid="tweetTextarea_0"]) {
+      display: none !important;
+    }
+    html.x-pf-deck [data-testid="primaryColumn"] > div > div:nth-child(2) {
+      display: none !important;
+    }
+    html.x-pf-deck [data-testid="primaryColumn"] nav[role="navigation"],
+    html.x-pf-deck [data-testid="primaryColumn"] nav[role="navigation"] > div,
+    html.x-pf-deck [data-testid="ScrollSnap-SwipeableList"],
+    html.x-pf-deck [data-testid="ScrollSnap-List"],
+    html.x-pf-deck [data-testid="ScrollSnap-List"] > [role="presentation"] {
+      flex: 0 0 auto !important;
+      width: auto !important;
+    }
+    html.x-pf-deck [data-testid="ScrollSnap-List"] > [role="presentation"] > [role="tab"] {
+      width: auto !important;
+      min-width: 140px !important;
+      padding-left: 22px !important;
+      padding-right: 22px !important;
+    }
+    html.x-pf-deck div:has(> div[data-testid="cellInnerDiv"]) {
+      position: fixed !important;
+      top: 54px !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: stretch !important;
+      gap: 14px !important;
+      padding: 14px 18px 86px !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      height: auto !important;
+      min-height: 0 !important;
+      background: var(--x-pf-deck) !important;
+      z-index: 5 !important;
+      scroll-snap-type: x mandatory;
+      scroll-padding-left: 18px;
+    }
+    html.x-pf-deck div:has(> div[data-testid="cellInnerDiv"])::-webkit-scrollbar {
+      height: 10px;
+    }
+    html.x-pf-deck div:has(> div[data-testid="cellInnerDiv"])::-webkit-scrollbar-thumb {
+      background: var(--x-pf-border);
+      border-radius: 999px;
+    }
+    html.x-pf-deck div[data-testid="cellInnerDiv"] {
+      position: relative !important;
+      transform: none !important;
+      flex: 0 0 430px !important;
+      width: 430px !important;
+      height: 100% !important;
+      display: flex !important;
+      flex-direction: column !important;
+      overflow: hidden !important;
+      background: var(--x-pf-card) !important;
+      border: 1px solid var(--x-pf-border) !important;
+      border-radius: 16px !important;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18) !important;
+      scroll-snap-align: start;
+    }
+    html.x-pf-deck div[data-testid="cellInnerDiv"] > div:first-child {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow-y: auto !important;
+    }
+    html.x-pf-deck div[data-testid="cellInnerDiv"]:not(:has([data-testid="tweetText"], [data-testid="tweetPhoto"], video, [data-testid="card.wrapper"])) {
+      display: none !important;
+    }
+    html.x-pf-deck div[data-testid="cellInnerDiv"]:has([data-testid="placementTracking"]) {
+      display: none !important;
+    }
+    html.x-pf-deck div[data-testid="cellInnerDiv"].x-pf-hidden {
+      display: none !important;
+    }
+    html.x-pf-deck div[data-testid="cellInnerDiv"] article[data-testid="tweet"] {
+      width: 100% !important;
+      min-width: 0 !important;
+    }
+    .x-pf-card-foot {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-top: 1px solid var(--x-pf-border);
+      background: var(--x-pf-card);
+    }
+    .x-pf-dismiss {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid var(--x-pf-border);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--x-pf-muted);
+      font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    .x-pf-dismiss:hover {
+      color: #f4212e;
+      border-color: rgba(244, 33, 46, 0.45);
+      background: rgba(244, 33, 46, 0.08);
+    }
+    .x-pf-dismiss:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .x-pf-dismiss svg {
+      width: 15px;
+      height: 15px;
+    }
+    .x-pf-dismissing {
+      opacity: 0;
+      transform: scale(0.96);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .x-pf-nav {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      background: color-mix(in srgb, var(--x-pf-card) 86%, transparent);
+      border: 1px solid var(--x-pf-border);
+      border-radius: 999px;
+      z-index: 20;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+    }
+    .x-pf-nav button {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 0;
+      cursor: pointer;
+      background: transparent;
+      color: var(--x-pf-text);
+      font: 24px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .x-pf-nav button:hover {
+      background: rgba(127, 127, 127, 0.18);
+    }
+    .x-pf-nav span {
+      color: var(--x-pf-muted);
+      font: 600 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: 0 6px;
+      min-width: 46px;
+      text-align: center;
+    }
