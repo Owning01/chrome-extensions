@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bloqueador de Pestañas — Opciones</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header class="head">
+        <div>
+          <h1>Bloqueador de Pestañas</h1>
+          <p class="muted">
+            Cierra las pestañas que abren los sitios que marques y deja pasar las que abrís vos.
+          </p>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>Contadores</h2>
+        <div class="stats">
+          <div class="stat"><b id="count">0</b><span>popups cerrados</span></div>
+          <div class="stat"><b id="blockedClicks">0</b><span>clicks bloqueados</span></div>
+          <div class="stat"><b id="autonextCount">0</b><span>capítulos avanzados</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Sitios bloqueados</h2>
+        <ul id="list" class="list"></ul>
+        <div class="row">
+          <input id="input" type="text" placeholder="ej: pelispedia.mov" spellcheck="false" />
+          <button id="add">Agregar</button>
+          <button id="reset" class="ghost">Restablecer</button>
+        </div>
+        <p class="hint">
+          <b>Protegido</b> = el sitio tiene permiso y la extensión actúa dentro de él (anula
+          <code>window.open</code>, corta los clicks del sitio y frena los anuncios).
+          <b>Sin permiso</b> = igual se le cierran las pestañas que abre, pero no hay protección
+          preventiva.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Pausas</h2>
+        <ul id="pauses" class="list"></ul>
+        <p class="hint">
+          Con el sitio en pausa no se cierra ninguna pestaña ni se avanza de capítulo durante 5
+          minutos. Atajo: <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Auto-avance de capítulo</h2>
+        <label class="check">
+          <input type="checkbox" id="autoNext" /> Pasar solo al capítulo siguiente
+        </label>
+        <label class="field">
+          <span>Espera antes de pasar (ms)</span>
+          <input type="number" id="autoNextDelayMs" min="0" step="100" />
+        </label>
+        <label class="field">
+          <span>Selector CSS del botón "siguiente"</span>
+          <input type="text" id="autoNextSelector" placeholder="opcional" spellcheck="false" />
+        </label>
+        <div class="row">
+          <button id="testSelector" class="ghost">Probar selector</button>
+          <span id="selectorResult" class="hint"></span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Historial de bloqueos</h2>
+        <ul id="history" class="history"></ul>
+        <button id="clearHistory" class="ghost">Limpiar historial</button>
+      </section>
+    </main>
+
+    <script src="lib/common.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

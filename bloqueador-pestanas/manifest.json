@@ -1,23 +1,41 @@
 {
   "manifest_version": 3,
   "name": "Bloqueador de Pestañas",
-  "version": "1.0.0",
-  "description": "Bloquea que los sitios que elijas abran otras pestañas. Las cierra automáticamente y te mantiene en tu página.",
-  "permissions": ["tabs", "storage"],
-  "host_permissions": ["<all_urls>"],
+  "version": "2.1.0",
+  "description": "Impide que los sitios que elijas te saquen de la página. Cierra las pestañas que abren esos sitios y deja pasar las que abrís vos.",
+  "minimum_chrome_version": "102",
+  "permissions": ["tabs", "storage", "scripting", "declarativeNetRequest"],
+  "host_permissions": ["*://pelispedia.mov/*"],
+  "optional_host_permissions": ["*://*/*"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["content.js", "autonext.js"],
-      "run_at": "document_start",
-      "all_frames": true
-    }
-  ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Bloqueador de Pestañas"
+    "default_title": "Bloqueador de Pestañas",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "toggle-pause": {
+      "suggested_key": {
+        "default": "Alt+Shift+B"
+      },
+      "description": "Pausar o reanudar el bloqueo en el sitio actual"
+    }
   }
 }

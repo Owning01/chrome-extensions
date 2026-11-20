@@ -12,6 +12,18 @@
 //    busca durante unos segundos antes de rendirse.
 //  - Nunca se navega dos veces al mismo URL ni en bucle: hay un tope por sesión.
 (() => {
+  // Igual que content.js: la marca va en el DOM para que la compartan las dos
+  // formas de inyectar (registro y inyección en las pestañas abiertas).
+  const root = document.documentElement;
+  if (root) {
+    const installs = Number(root.getAttribute("data-bp-autonext-installs") || 0) + 1;
+    root.setAttribute("data-bp-autonext-installs", String(installs));
+    if (installs > 1) return;
+  } else if (window.__BP_AUTONEXT__) {
+    return;
+  }
+  window.__BP_AUTONEXT__ = true;
+
   const DEFAULT_BLOCKED = ["pelispedia.mov"];
   const DEFAULTS = { autoNext: true, autoNextSelector: "", autoNextDelayMs: 2000 };
   const MIN_DURATION_S = 20;      // por debajo de esto no es un capítulo
@@ -35,6 +47,17 @@
       const n = normalize(entry);
       return n && (host === n || host.endsWith("." + n));
     });
+
+  // Con el sitio en pausa el bloqueo no corta nada, así que el auto-avance tampoco:
+  // la pausa significa "dejame el sitio como está".
+  const isPaused = async () => {
+    try {
+      const { pauses = {} } = await chrome.storage.local.get("pauses");
+      return Number(pauses?.[host]) > Date.now();
+    } catch {
+      return false;
+    }
+  };
 
   // --- resolución del enlace al siguiente capítulo ------------------------------
   // Orden: selector configurado > rel=next > etiquetas accesibles > texto > pistas de
@@ -175,6 +198,7 @@
 
   const runAdvance = async (cfg) => {
     if (!cfg.autoNext) return;
+    if (await isPaused()) return;
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     // Los créditos pueden tardar: se busca durante una ventana en vez de una sola vez.
     const deadline = Date.now() + RESOLVE_WINDOW_MS;

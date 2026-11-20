@@ -1,7 +1,26 @@
-// Content script: se inyecta en document_start en todos los frames.
-// Solo se activa si el sitio actual está en la lista de bloqueados.
+// Content script: se inyecta SOLO en los sitios bloqueados (registro dinámico) y decide
+// si lo que pasó lo pidió el sitio o lo pidió la persona.
+//
+// Reglas:
+//  - window.open del sitio: se anula. Es un popup.
+//  - Click sintético (el sitio simulando un click): se corta. `isTrusted` es false y la
+//    página no puede fingirlo.
+//  - Ctrl+click, click medio o click normal sobre un link con target=_blank: lo pidió la
+//    persona, así que se permite. La pestaña la abre el service worker SIN opener, para
+//    que el bloqueo no la cierre.
 (() => {
-  const DEFAULT_BLOCKED = ["pelispedia.mov"];
+  // El script puede inyectarse dos veces en la misma página (una por el registro y
+  // otra por la inyección en las pestañas abiertas). La marca va en el DOM porque es
+  // lo único que comparten las dos formas de inyectar.
+  const root = document.documentElement;
+  if (root) {
+    const installs = Number(root.getAttribute("data-bp-installs") || 0) + 1;
+    root.setAttribute("data-bp-installs", String(installs));
+    if (installs > 1) return;
+  } else if (window.__BP_BLOCKER__) {
+    return;
+  }
+  window.__BP_BLOCKER__ = true;
 
   const normalize = (s) =>
     (s || "").toLowerCase().trim()
@@ -10,60 +29,182 @@
       .split("/")[0];
 
   const host = location.hostname.toLowerCase().replace(/^www\./, "");
-  const isBlockedHost = (list) =>
-    list.some((e) => {
-      const n = normalize(e);
+  const inList = (list) =>
+    list.some((entry) => {
+      const n = normalize(entry);
       return n && (host === n || host.endsWith("." + n));
     });
 
-  function activate() {
-    // 1) Anula window.open
+  const send = (message) => {
     try {
-      window.open = function () { return null; };
-      Object.defineProperty(window, "open", { value: () => null, writable: false, configurable: true });
-    } catch {}
+      chrome.runtime.sendMessage(message);
+    } catch {
+      // el service worker puede estar durmiendo: no es crítico
+    }
+  };
 
-    // 2) Bloquea clicks que abrirían pestaña nueva (target=_blank, ctrl+click, rueda, etc.)
-    const kill = (e) => {
-      const a = e.target && e.target.closest ? e.target.closest("a[target='_blank'], a[target='_new']") : null;
-      // Si es ctrl/cmd+click o botón medio, o link con target blank -> matar
-      if (a || e.ctrlKey || e.metaKey || e.button === 1) {
-        const href = a ? a.getAttribute("href") : null;
-        // Solo bloquea si parece popup/publicidad o target blank.
-        // Para ser estricto en estos sitios: bloquea todo target=_blank.
-        if (a) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          e.stopPropagation();
-          return false;
-        }
+  // --- aviso en la página -------------------------------------------------------
+  // Va en un shadow root para que los estilos del sitio no lo deformen.
+  const showToast = (text) => {
+    try {
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;z-index:2147483647;right:16px;bottom:16px;";
+      const root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+      if (host.attachShadow) {
+        const style = document.createElement("style");
+        style.textContent =
+          ".bp-toast{font:500 13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;" +
+          "color:#f8fafc;background:rgba(15,23,42,.94);border:1px solid rgba(248,250,252,.16);" +
+          "padding:9px 13px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.32);" +
+          "max-width:260px;letter-spacing:.01em}";
+        root.appendChild(style);
       }
-    };
+      const box = document.createElement("div");
+      box.className = "bp-toast";
+      box.textContent = text;
+      root.appendChild(box);
+      (document.body || document.documentElement).appendChild(host);
+      setTimeout(() => host.remove(), 2600);
+    } catch {
+      // si no se puede mostrar, el bloqueo sigue funcionando
+    }
+  };
 
-    ["click", "auxclick", "mousedown", "mouseup"].forEach((ev) =>
-      window.addEventListener(ev, kill, true)
-    );
-
-    // 3) Algunos sitios disparan popups con eventos sintéticos / timers.
-    //    Intercepta <a> insertados con target=_blank y se lo quita.
-    const stripTargets = () => {
-      document.querySelectorAll("a[target='_blank'], a[target='_new']").forEach((a) => {
-        a.removeAttribute("target");
+  // --- el sitio no puede abrir ventanas ----------------------------------------
+  // Sin "configurable" el sitio no puede volver a definir window.open y reabrir la
+  // puerta: muchos sitios lo redefinen justamente para esquivar el bloqueo.
+  const blockWindowOpen = () => {
+    try {
+      Object.defineProperty(window, "open", {
+        value: () => null,
+        writable: false,
+        configurable: false,
       });
-    };
-    new MutationObserver(stripTargets).observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-    stripTargets();
-  }
+    } catch {
+      // si no se puede definir, al menos se intenta tapar
+      try {
+        window.open = () => null;
+      } catch {}
+    }
+  };
 
-  // Activación inmediata si coincide con defaults (sin esperar storage),
-  // luego se confirma con la lista real del usuario.
-  if (isBlockedHost(DEFAULT_BLOCKED)) activate();
+  // --- clicks -------------------------------------------------------------------
+  const linkOf = (target) => {
+    if (!target || typeof target.closest !== "function") return null;
+    return target.closest("a[href],area[href],iframe[src],frame[src]");
+  };
 
-  chrome.storage.sync.get({ blocked: DEFAULT_BLOCKED }, (data) => {
-    const list = Array.isArray(data.blocked) ? data.blocked : DEFAULT_BLOCKED;
-    if (isBlockedHost(list)) activate();
+  const urlOf = (el) => {
+    const raw = el.getAttribute("href") || el.getAttribute("src") || "";
+    if (!raw) return "";
+    if (/^(javascript|mailto|tel|data):/i.test(raw)) return "";
+    if (raw.startsWith("#")) return "";
+    try {
+      return new URL(raw, location.href).href;
+    } catch {
+      return "";
+    }
+  };
+
+  const wantsBlankTarget = (el) => {
+    const target = (el.getAttribute("target") || "").toLowerCase();
+    return target === "_blank" || target === "_new";
+  };
+
+  const kill = (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    event.stopPropagation();
+  };
+
+  const handleNewTabRequest = (event, middle) => {
+    const el = linkOf(event.target);
+    if (!el) return;
+
+    const url = urlOf(el);
+    if (!url) return;
+
+    const modified = event.ctrlKey || event.metaKey || event.shiftKey;
+    const blank = wantsBlankTarget(el);
+    const isMiddle = !!middle || event.button === 1;
+
+    // Un click normal sobre un link común abre en la misma pestaña: no se toca.
+    if (!modified && !isMiddle && !blank) return;
+
+    if (event.isTrusted !== true) {
+      // Lo disparó el sitio: se corta y se avisa.
+      kill(event);
+      send({ type: "BP_BLOCKED", url });
+      showToast("El sitio intentó abrir una pestaña: bloqueada");
+      return;
+    }
+
+    // Lo pidió la persona: se permite. Se abre desde el service worker sin opener.
+    kill(event);
+    send({ type: "BP_OPEN_TAB", url, background: modified || isMiddle });
+  };
+
+  let middleHandled = false;
+
+  const onMouseDown = (event) => {
+    if (event.button !== 1) return;
+    middleHandled = true;
+    handleNewTabRequest(event, true);
+  };
+
+  const onMouseUp = () => {
+    middleHandled = false;
+  };
+
+  const onAuxClick = (event) => {
+    if (event.button !== 1) return;
+    if (middleHandled) return;
+    handleNewTabRequest(event, true);
+  };
+
+  const onClick = (event) => {
+    handleNewTabRequest(event, false);
+  };
+
+  let active = false;
+
+  const activate = () => {
+    if (active) return;
+    active = true;
+    blockWindowOpen();
+    document.addEventListener("mousedown", onMouseDown, true);
+    document.addEventListener("mouseup", onMouseUp, true);
+    document.addEventListener("auxclick", onAuxClick, true);
+    document.addEventListener("click", onClick, true);
+    // Avisar que la protección está viva en este sitio.
+    send({ type: "BP_ACTIVE" });
+  };
+
+  const deactivate = () => {
+    if (!active) return;
+    active = false;
+    document.removeEventListener("mousedown", onMouseDown, true);
+    document.removeEventListener("mouseup", onMouseUp, true);
+    document.removeEventListener("auxclick", onAuxClick, true);
+    document.removeEventListener("click", onClick, true);
+  };
+
+  // --- aviso que manda el service worker al cerrar un popup ---------------------
+  chrome.runtime.onMessage.addListener((message) => {
+    if (!message || message.type !== "BP_TOAST") return false;
+    showToast(message.text || "Popup bloqueado");
+    return false;
+  });
+
+  // --- activación --------------------------------------------------------------
+  // Se activa de entrada: el registro dinámico ya limita este script a los sitios
+  // bloqueados con permiso, así que un click no puede quedar sin cubrir por esperar
+  // la respuesta del storage. Después se desactiva solo si el usuario sacó el sitio
+  // de la lista.
+  activate();
+
+  chrome.storage.sync.get({ blocked: ["pelispedia.mov"] }, (data) => {
+    const list = Array.isArray(data.blocked) ? data.blocked : [];
+    if (!inList(list)) deactivate();
   });
 })();

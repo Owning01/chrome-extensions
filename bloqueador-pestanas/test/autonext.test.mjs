@@ -57,6 +57,13 @@ function makeHarness({ config = {}, video = {}, querySelectorAll, querySelector 
   };
   document.documentElement = {
     nodeType: 1,
+    attrs: {},
+    getAttribute(name) {
+      return name in this.attrs ? this.attrs[name] : null;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = String(value);
+    },
     querySelectorAll: (selector) => document.querySelectorAll(selector),
   };
 
