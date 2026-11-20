@@ -393,7 +393,7 @@ captura después de recargar, cuando el usuario lo pide.
 
 ### Por qué no un servidor local
 
-El puente de `openher` ya existe para eventos reales y CDP. PageFix no lo
+Ya existe un puente local para eventos reales y CDP, pero PageFix no lo
 necesita: el content script está en todas las páginas y `postMessage` cruza el
 mundo aislado sin permisos extra. Menos piezas, menos instalación.
 

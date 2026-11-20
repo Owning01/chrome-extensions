@@ -2,9 +2,9 @@
   <img src="docs/banner.svg" alt="Extensiones y herramientas" width="100%">
 </p>
 
-Diez proyectos para Chrome y el escritorio. Cada uno vive en su carpeta, con su
+Siete proyectos para Chrome y el escritorio. Cada uno vive en su carpeta, con su
 README, sus permisos y sus pruebas. La mayoría son extensiones Manifest V3;
-también hay un userscript, un script de juego, un puente local y una app Android.
+también hay un generador de imágenes con puente local y un navegador Android.
 
 Las extensiones no incluyen SDKs de analítica. Lo que guardan queda en el equipo,
 en `chrome.storage.local`.
@@ -18,7 +18,6 @@ en `chrome.storage.local`.
 | <img src="bloqueador-pestanas/icons/icon48.png" width="32" height="32" alt=""> | **[Bloqueador de Pestañas](bloqueador-pestanas/)** | Cierra las pestañas que abren los sitios bloqueados y deja pasar las tuyas. Pasa de capítulo solo. | `2.1.0` |
 | <img src="descargador-multimedia/icons/icon48.png" width="32" height="32" alt=""> | **[Descargador Multimedia](descargador-multimedia/)** | Detecta y baja videos, fotos y audio de cualquier web. Convierte a MP3 y une HLS. | `1.4.0` |
 | <img src="click-extractor/assets/click-extract-logo-48.png" width="32" height="32" alt=""> | **[Click Extract](click-extractor/)** | Inspecciona un elemento con un clic: selector, medidas, estilos y captura. | `2.2.0` |
-| <img src="openher-extension/icons/icon48.png" width="32" height="32" alt=""> | **[OpenHer](openher-extension/)** | Deja que un agente de OpenCode lea, modifique y maneje la pestaña abierta. | `2.0.0` |
 
 Cada extensión se instala desde su carpeta. Los permisos están explicados en su
 README y ninguna necesita una cuenta.
@@ -29,8 +28,6 @@ README y ninguna necesita una cuenta.
 |---|---|---|
 | **[Generador Fotos](generador-fotos/)** | Genera y edita imágenes con tu propia sesión de Gemini y Google Flow, sin API key. | Extensión más puente local en Python. |
 | **[Cine Gbro](bloqueador-app/)** | Navegador Android con bloqueo de pestañas y popups. | App Flutter. |
-| **[Doodle BoTeIM](doodle-boteim/)** | Asistencia de puntería, triggerbot y ESP para Doodle Shooter. | `serve.cmd` y jugar en local. |
-| **[X periódico](x-periodico/)** | Convierte X en un timeline horizontal de tarjetas, con descarte rápido. | Userscript para tu gestor. |
 
 ## Instalar una extensión
 
@@ -67,10 +64,7 @@ cd modo-oscuro && node scripts/check.mjs
 ├── bloqueador-pestanas/    Corta las pestañas que abren los sitios
 ├── descargador-multimedia/ Videos, fotos y audio de cualquier web
 ├── click-extractor/        Selector, medidas y estilos de un clic
-├── openher-extension/      Un agente maneja la pestaña
 ├── generador-fotos/        Imágenes con Gemini y Flow, sin API key
-├── doodle-boteim/          Asistencia para Doodle Shooter
-├── x-periodico/            X como timeline horizontal
 ├── bloqueador-app/         Navegador Android en Flutter
 └── docs/                   Portada de este README
 ```
@@ -88,9 +82,8 @@ cd modo-oscuro && node scripts/check.mjs
 ## Permisos
 
 Ninguna extensión pide permisos "por las dudas". Modo Oscuro usa `storage` y
-`contextMenus`; Bloqueador de Pestañas pide los sitios de a uno; PageFix y
-OpenHer explican en su README por qué necesitan acceso amplio. Si algo no se
-usa, no se pide.
+`contextMenus`; Bloqueador de Pestañas pide los sitios de a uno; PageFix explica
+en su README por qué necesita acceso amplio. Si algo no se usa, no se pide.
 
 ---
 

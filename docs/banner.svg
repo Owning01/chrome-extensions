@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="420" viewBox="0 0 1600 420" role="img" aria-labelledby="banner-title banner-desc">
   <title id="banner-title">Extensiones y herramientas</title>
-  <desc id="banner-desc">Portada del repositorio: diez proyectos para Chrome y el escritorio.</desc>
+  <desc id="banner-desc">Portada del repositorio: siete proyectos para Chrome y el escritorio.</desc>
 
   <rect width="1600" height="420" fill="#111317"/>
 
@@ -16,7 +16,7 @@
     <text x="96" y="200" font-size="78" font-weight="700" letter-spacing="-1.5" fill="#f2f3f5">Extensiones</text>
     <text x="96" y="282" font-size="78" font-weight="700" letter-spacing="-1.5" fill="#f2f3f5">y herramientas</text>
 
-    <text x="96" y="336" font-size="24" fill="#a3a8b0">Diez proyectos, cada uno en su carpeta.</text>
+    <text x="96" y="336" font-size="24" fill="#a3a8b0">Siete proyectos, cada uno en su carpeta.</text>
   </g>
 
   <line x1="96" y1="368" x2="1504" y2="368" stroke="#242a31" stroke-width="1"/>
