@@ -68,6 +68,44 @@ function hostOf(tab) {
   }
 }
 
+async function allowHost(host) {
+  if (!host) return { ok: false };
+  const settings = await readSettings();
+  if (MO.hostMatches(host, settings.blocker.exceptions)) return { ok: true };
+  settings.blocker.exceptions.push(host);
+  await writeSettings(settings);
+  return { ok: true };
+}
+
+async function blockHost(host) {
+  if (!host) return { ok: false };
+  const settings = await readSettings();
+  // Una excepción de facebook.com también cubre m.facebook.com: se quitan las
+  // que alcanzan a este dominio, no solo la coincidencia exacta.
+  const next = settings.blocker.exceptions.filter((item) => !MO.hostMatches(host, [item]));
+  if (next.length !== settings.blocker.exceptions.length) {
+    settings.blocker.exceptions = next;
+    await writeSettings(settings);
+  }
+  return { ok: true };
+}
+
+async function setBlocker(enabled) {
+  const settings = await readSettings();
+  settings.blocker.enabled = Boolean(enabled);
+  await writeSettings(settings);
+  return { ok: true };
+}
+
+function openOptions(hash) {
+  const base = chrome.runtime.getURL("options/options.html");
+  const url = hash ? `${base}#${encodeURIComponent(hash)}` : base;
+  const opened = chrome.tabs.create({ url });
+  if (opened && typeof opened.catch === "function") {
+    opened.catch(() => chrome.runtime.openOptionsPage());
+  }
+}
+
 async function toggleSite() {
   const tab = await activeTab();
   const host = hostOf(tab);
@@ -127,12 +165,40 @@ chrome.runtime.onStartup.addListener(() => {
   activeTab().then((tab) => tab && askTab(tab.id));
 });
 
-chrome.runtime.onMessage.addListener((message, sender) => {
-  if (!message || message.type !== "mo:state") return undefined;
-  if (!sender.tab || sender.frameId) return undefined;
-  tabStates.set(sender.tab.id, message.state);
-  paintBadge(sender.tab.id);
-  return undefined;
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message || typeof message.type !== "string") return undefined;
+
+  if (message.type === "mo:state") {
+    if (!sender.tab || sender.frameId) return undefined;
+    tabStates.set(sender.tab.id, message.state);
+    paintBadge(sender.tab.id);
+    return undefined;
+  }
+
+  const host = hostOf(sender && sender.tab);
+  const reply = (promise) => {
+    promise
+      .then((value) => sendResponse(value))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  };
+
+  switch (message.type) {
+    case "mo:allow-host":
+      return reply(allowHost(host));
+    case "mo:block-host":
+      return reply(blockHost(host));
+    case "mo:blocker-off":
+      return reply(setBlocker(false));
+    case "mo:blocker-on":
+      return reply(setBlocker(true));
+    case "mo:open-options":
+      openOptions(message.hash || "");
+      sendResponse({ ok: true });
+      return undefined;
+    default:
+      return undefined;
+  }
 });
 
 chrome.commands.onCommand.addListener(async (command) => {

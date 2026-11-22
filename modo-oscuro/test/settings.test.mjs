@@ -13,6 +13,10 @@ test("normaliza con los valores por defecto", () => {
   assert.equal(settings.brightness, 100);
   assert.equal(settings.invertMedia, true);
   assert.deepEqual(settings.sites, {});
+  assert.equal(settings.blocker.enabled, true);
+  assert.ok(settings.blocker.sites.includes("facebook.com"));
+  assert.ok(settings.blocker.sites.includes("youtube.com"));
+  assert.deepEqual(settings.blocker.exceptions, []);
 });
 
 test("recorta números fuera de rango", () => {
@@ -166,4 +170,61 @@ test("descarta reglas de sitio inválidas", () => {
     sites: { "": { engine: "filtro" }, "ok.com": { engine: "inventado" } },
   });
   assert.deepEqual(Object.keys(settings.sites), []);
+});
+
+test("normaliza la lista de bloqueo y sus exceptiones", () => {
+  const settings = MO.normalizeSettings({
+    blocker: {
+      enabled: false,
+      sites: ["https://WWW.Facebook.com/x", "facebook.com", "  X.com ", "", "no vale/"],
+      exceptions: ["docs.google.com", null, "docs.google.com"],
+    },
+  });
+  assert.equal(settings.blocker.enabled, false);
+  assert.deepEqual(settings.blocker.sites, ["facebook.com", "x.com"]);
+  assert.deepEqual(settings.blocker.exceptions, ["docs.google.com"]);
+});
+
+test("una lista de bloqueo vacía se respeta", () => {
+  const settings = MO.normalizeSettings({ blocker: { sites: [] } });
+  assert.deepEqual(settings.blocker.sites, []);
+  assert.equal(settings.blocker.enabled, true);
+});
+
+test("el dominio cubre a sus subdominios y no a los parecidos", () => {
+  assert.equal(MO.hostMatches("facebook.com", ["facebook.com"]), true);
+  assert.equal(MO.hostMatches("m.facebook.com", ["facebook.com"]), true);
+  assert.equal(MO.hostMatches("web.facebook.com", ["facebook.com"]), true);
+  assert.equal(MO.hostMatches("notfacebook.com", ["facebook.com"]), false);
+  assert.equal(MO.hostMatches("facebook.com.ejemplo.com", ["facebook.com"]), false);
+  assert.equal(MO.hostMatches("x.com", ["facebook.com", "twitter.com"]), false);
+});
+
+test("bloquea solo si la extensión y el bloqueo están encendidos", () => {
+  const base = MO.normalizeSettings({
+    blocker: { enabled: true, sites: ["facebook.com"], exceptions: [] },
+  });
+  const blocked = MO.blockerState(base, "m.facebook.com");
+  assert.deepEqual(blocked, {
+    enabled: true,
+    listed: true,
+    allowed: false,
+    blocked: true,
+    host: "m.facebook.com",
+  });
+
+  const blockerOff = MO.normalizeSettings({ ...base, blocker: { ...base.blocker, enabled: false } });
+  assert.equal(MO.blockerState(blockerOff, "facebook.com").blocked, false);
+
+  const globalOff = MO.normalizeSettings({ ...base, enabled: false });
+  assert.equal(MO.blockerState(globalOff, "facebook.com").blocked, false);
+
+  const allowed = MO.normalizeSettings({
+    ...base,
+    blocker: { ...base.blocker, exceptions: ["m.facebook.com"] },
+  });
+  assert.equal(MO.blockerState(allowed, "m.facebook.com").blocked, false);
+  assert.equal(MO.blockerState(allowed, "facebook.com").blocked, true);
+
+  assert.equal(MO.blockerState(base, "ejemplo.com").blocked, false);
 });

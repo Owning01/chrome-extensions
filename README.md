@@ -13,7 +13,7 @@ en `chrome.storage.local`.
 
 | | Extensión | Qué hace | Versión |
 |:--:|---|---|:--:|
-| <img src="modo-oscuro/icons/icon48.png" width="32" height="32" alt=""> | **[Modo Oscuro](modo-oscuro/)** | Oscurece cualquier página por sitio, con horario, luz cálida y CSS propio. | `1.0.0` |
+| <img src="modo-oscuro/icons/icon48.png" width="32" height="32" alt=""> | **[Modo Oscuro](modo-oscuro/)** | Oscurece cualquier página por sitio y bloquea redes sociales. Respeta los sitios ya oscuros. | `1.1.0` |
 | <img src="pagefix/icons/icon48.png" width="32" height="32" alt=""> | **[PageFix](pagefix/)** | Guarda cambios CSS, DOM y JS por sitio y los vuelve a aplicar en cada visita. | `0.1.0` |
 | <img src="bloqueador-pestanas/icons/icon48.png" width="32" height="32" alt=""> | **[Bloqueador de Pestañas](bloqueador-pestanas/)** | Cierra las pestañas que abren los sitios bloqueados y deja pasar las tuyas. Pasa de capítulo solo. | `2.1.0` |
 | <img src="descargador-multimedia/icons/icon48.png" width="32" height="32" alt=""> | **[Descargador Multimedia](descargador-multimedia/)** | Detecta y baja videos, fotos y audio de cualquier web. Convierte a MP3 y une HLS. | `1.4.0` |

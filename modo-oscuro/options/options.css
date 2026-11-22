@@ -180,6 +180,7 @@ main {
   display: grid;
   gap: 16px;
   align-content: start;
+  scroll-margin-top: 76px;
 }
 
 h2 {
@@ -500,6 +501,79 @@ textarea:focus {
   padding-top: 16px;
 }
 
+/* --- bloqueo de redes ----------------------------------------------------------- */
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 7px 14px;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.group input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  font: 12px/1.6 var(--mono);
+}
+
+.chip-x {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.chip-x:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.add.add-2 {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.field > .row-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 /* --- botones -------------------------------------------------------------------- */
 
 .btn {
@@ -594,6 +668,10 @@ kbd {
   }
 
   .add {
+    grid-template-columns: 1fr;
+  }
+
+  .add.add-2 {
     grid-template-columns: 1fr;
   }
 

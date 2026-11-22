@@ -35,6 +35,7 @@
   function statusText(result) {
     if (!writable) return "Esta página no admite cambios";
     if (!settings.enabled) return "Apagado en todo el navegador";
+    if (live && live.blocked) return "Bloqueado por la lista de redes";
     if (live && live.paused) return "Pausado en esta pestaña hasta recargar";
     if (result.reason === "schedule") return "Fuera del horario configurado";
     if (live && live.nativeDark) return "El sitio ya tiene tema oscuro";
@@ -55,6 +56,47 @@
       default:
         return "Sin cambios en este sitio.";
     }
+  }
+
+  function renderBlocker() {
+    const info = MO.blockerState(settings, host);
+    const enabled = settings.blocker.enabled;
+    const toggle = els("blocker-enabled");
+    toggle.checked = enabled;
+    toggle.disabled = !hasChrome;
+
+    const pill = els("blocker-pill");
+    const active = settings.enabled && enabled;
+    pill.textContent = !settings.enabled ? "En pausa" : enabled ? "Activo" : "Apagado";
+    pill.dataset.state = active ? "on" : "off";
+
+    const count = settings.blocker.sites.length;
+    const groups = MO.SOCIAL_SITES.filter((site) =>
+      site.hosts.every((item) => settings.blocker.sites.includes(item)),
+    ).length;
+
+    let text;
+    if (!settings.enabled) {
+      text = "La extensión está apagada: no se bloquea nada.";
+    } else if (info.listed) {
+      if (info.allowed) {
+        text = "Este sitio está permitido y se abre siempre.";
+      } else if (enabled) {
+        text = "Este sitio está en la lista y se bloquea.";
+      } else {
+        text = "Este sitio está en la lista, pero el bloqueo está apagado.";
+      }
+    } else if (enabled) {
+      text = `${count} dominios bloqueados: ${groups} redes y los que agregues.`;
+    } else {
+      text = "Las redes se abren normal.";
+    }
+    els("blocker-note").textContent = text;
+
+    const siteButton = els("site-block");
+    siteButton.hidden = !info.listed || !writable;
+    siteButton.textContent = info.allowed ? "Volver a bloquear este sitio" : "Permitir este sitio";
+    siteButton.dataset.action = info.allowed ? "block" : "allow";
   }
 
   function render() {
@@ -93,6 +135,8 @@
 
     els("status").textContent = statusText(result);
     els("note").textContent = engineNote(cfg.engine);
+    els("reprobe").hidden = !(live && live.nativeDark) || !writable;
+    renderBlocker();
   }
 
   // --- guardado -------------------------------------------------------------------
@@ -184,6 +228,41 @@
 
   els("options").addEventListener("click", () => {
     if (hasChrome) chrome.runtime.openOptionsPage();
+  });
+
+  els("blocker-enabled").addEventListener("change", (event) => {
+    settings.blocker.enabled = event.target.checked;
+    settings = MO.normalizeSettings(settings);
+    render();
+    persist(true);
+  });
+
+  els("blocker-edit").addEventListener("click", () => {
+    if (!hasChrome || !chrome.tabs) return;
+    const url = chrome.runtime.getURL("options/options.html#bloqueo");
+    chrome.tabs.create({ url }).catch(() => {});
+  });
+
+  els("site-block").addEventListener("click", () => {
+    if (!host) return;
+    const allow = els("site-block").dataset.action === "allow";
+    const list = settings.blocker.exceptions.filter((item) => !MO.hostMatches(host, [item]));
+    if (allow) list.push(host);
+    settings.blocker.exceptions = MO.normalizeHostList(list);
+    settings = MO.normalizeSettings(settings);
+    render();
+    persist(true);
+  });
+
+  els("reprobe").addEventListener("click", async () => {
+    if (!hasChrome || !tab) return;
+    try {
+      live = await chrome.tabs.sendMessage(tab.id, { type: "mo:reprobe" });
+    } catch {
+      live = null;
+      els("status").textContent = "Recargá la pestaña y volvé a intentar";
+    }
+    render();
   });
 
   if (hasChrome) {

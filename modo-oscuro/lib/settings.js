@@ -37,6 +37,27 @@
   };
   const KNOBS = Object.keys(KNOB_LIMITS);
 
+  const DARK_KEY = "modo-oscuro:dark";
+  const DARK_TTL = 30 * 24 * 60 * 60 * 1000;
+  const MAX_BLOCKED = 300;
+
+  // Redes que se pueden bloquear de una. Cada grupo puede tener varios dominios.
+  const SOCIAL_SITES = [
+    { label: "Facebook", hosts: ["facebook.com", "fb.com"] },
+    { label: "X y Twitter", hosts: ["x.com", "twitter.com"] },
+    { label: "Instagram", hosts: ["instagram.com"] },
+    { label: "YouTube", hosts: ["youtube.com", "youtu.be"] },
+    { label: "TikTok", hosts: ["tiktok.com"] },
+    { label: "Reddit", hosts: ["reddit.com"] },
+    { label: "LinkedIn", hosts: ["linkedin.com"] },
+    { label: "Twitch", hosts: ["twitch.tv"] },
+    { label: "Threads", hosts: ["threads.net"] },
+    { label: "Pinterest", hosts: ["pinterest.com"] },
+    { label: "Snapchat", hosts: ["snapchat.com"] },
+    { label: "Discord", hosts: ["discord.com"] },
+  ];
+  const DEFAULT_BLOCKED = SOCIAL_SITES.flatMap((site) => site.hosts);
+
   const DEFAULTS = {
     version: VERSION,
     enabled: true,
@@ -55,6 +76,11 @@
     exclude: "",
     css: "",
     sites: {},
+    blocker: {
+      enabled: true,
+      sites: DEFAULT_BLOCKED.slice(),
+      exceptions: [],
+    },
   };
 
   const isObject = (value) =>
@@ -82,6 +108,66 @@
     host = host.replace(/:\d+$/, "").replace(/\.$/, "");
     host = host.replace(/^www\./, "");
     return /^[a-z0-9][a-z0-9.-]{0,252}$/.test(host) ? host : "";
+  }
+
+  /**
+   * Lista de dominios sin repetidos y ya normalizados. Un dominio cubre a sus
+   * subdominios: facebook.com bloquea m.facebook.com y web.facebook.com.
+   */
+  function normalizeHostList(value, max) {
+    const out = [];
+    const seen = new Set();
+    if (!Array.isArray(value)) return out;
+    for (const item of value) {
+      const host = normalizeHost(item);
+      if (!host || seen.has(host)) continue;
+      seen.add(host);
+      out.push(host);
+      if (out.length >= (max || MAX_BLOCKED)) break;
+    }
+    return out;
+  }
+
+  function normalizeBlocker(raw) {
+    const input = isObject(raw) ? raw : {};
+    return {
+      enabled:
+        typeof input.enabled === "boolean" ? input.enabled : DEFAULTS.blocker.enabled,
+      sites: Array.isArray(input.sites)
+        ? normalizeHostList(input.sites)
+        : DEFAULT_BLOCKED.slice(),
+      exceptions: normalizeHostList(input.exceptions),
+    };
+  }
+
+  function hostMatches(host, list) {
+    const key = normalizeHost(host);
+    if (!key || !Array.isArray(list)) return false;
+    for (const item of list) {
+      const pattern = normalizeHost(item);
+      if (!pattern) continue;
+      if (key === pattern || key.endsWith(`.${pattern}`)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Estado del bloqueo para un dominio. El bloqueo de redes solo cuenta si la
+   * extensión entera está encendida y el dominio no está en la lista de exceptuados.
+   */
+  function blockerState(settings, host) {
+    const config = normalizeSettings(settings);
+    const key = normalizeHost(host);
+    const listed = hostMatches(key, config.blocker.sites);
+    const allowed = hostMatches(key, config.blocker.exceptions);
+    const enabled = config.enabled && config.blocker.enabled;
+    return {
+      enabled,
+      listed,
+      allowed,
+      blocked: enabled && listed && !allowed,
+      host: key,
+    };
   }
 
   function normalizeTime(value, fallback) {
@@ -145,6 +231,7 @@
       schedule: normalizeSchedule(input.schedule),
       exclude: clampString(input.exclude, MAX_EXCLUDE),
       css: clampString(input.css, MAX_CSS),
+      blocker: normalizeBlocker(input.blocker),
       sites: {},
     };
     for (const knob of KNOBS) {
@@ -382,8 +469,17 @@
     KNOB_LIMITS,
     MAX_SITES,
     MAX_CSS,
+    DARK_KEY,
+    DARK_TTL,
+    MAX_BLOCKED,
+    SOCIAL_SITES,
+    DEFAULT_BLOCKED,
     DEFAULTS,
     normalizeHost,
+    normalizeHostList,
+    normalizeBlocker,
+    hostMatches,
+    blockerState,
     normalizeSettings,
     normalizeSiteRule,
     normalizeSchedule,

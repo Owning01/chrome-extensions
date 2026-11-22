@@ -23,7 +23,7 @@
           type="button"
           role="switch"
           aria-checked="true"
-          aria-label="Activar Modo Oscuro en todo el navegador"
+          aria-label="Activar la extensión"
         >
           <span class="knob" aria-hidden="true"></span>
         </button>
@@ -70,7 +70,10 @@
             <input type="checkbox" id="skipDark" />
             <span>
               <strong>No tocar sitios que ya son oscuros</strong>
-              <small>Automático revisa el fondo de la página antes de aplicar el filtro.</small>
+              <small>
+                Vale para Automático y para los motores generales. Una regla manual de
+                Filtro o Nativo en el sitio siempre se aplica.
+              </small>
             </span>
           </label>
           <label class="check">
@@ -182,6 +185,74 @@
         <p class="error" id="add-error" role="alert" hidden></p>
       </section>
 
+      <section class="card" id="bloqueo" aria-labelledby="s-block">
+        <div class="head">
+          <h2 id="s-block">Bloqueo de redes</h2>
+          <p class="desc">
+            Mientras la extensión esté activa, estos dominios muestran una pantalla
+            de bloqueo. Un dominio cubre a sus subdominios.
+          </p>
+        </div>
+
+        <label class="check">
+          <input type="checkbox" id="block-enabled" />
+          <span>
+            <strong>Bloquear redes sociales</strong>
+            <small>
+              Requiere que la extensión esté activa. También se apaga desde la
+              pantalla de bloqueo.
+            </small>
+          </span>
+        </label>
+
+        <div class="row">
+          <span class="row-label">Redes</span>
+          <span class="hint" id="block-count"></span>
+        </div>
+        <div class="groups" id="block-groups"></div>
+
+        <div class="field">
+          <span class="row-label">Dominios bloqueados</span>
+          <ul class="chips" id="block-chips"></ul>
+        </div>
+
+        <form class="add add-2" id="add-block">
+          <div class="field">
+            <label for="new-block">Agregar dominio</label>
+            <input
+              type="text"
+              id="new-block"
+              placeholder="ejemplo.com"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <button type="submit" class="btn primary">Bloquear</button>
+        </form>
+        <p class="error" id="block-error" role="alert" hidden></p>
+
+        <div class="field">
+          <span class="row-label">Siempre permitidos</span>
+          <ul class="chips" id="block-exceptions"></ul>
+          <p class="hint" id="exceptions-empty">Ninguno. Todas las redes de la lista se bloquean.</p>
+        </div>
+
+        <form class="add add-2" id="add-exception">
+          <div class="field">
+            <label for="new-exception">Permitir dominio</label>
+            <input
+              type="text"
+              id="new-exception"
+              placeholder="ejemplo.com"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <button type="submit" class="btn">Permitir</button>
+        </form>
+        <p class="error" id="exception-error" role="alert" hidden></p>
+      </section>
+
       <section class="card" aria-labelledby="s-advanced">
         <div class="head">
           <h2 id="s-advanced">Avanzado</h2>
@@ -208,6 +279,21 @@
             placeholder=".tarjeta { border-color: #333 !important; }"
           ></textarea>
           <p class="hint">Se inyecta después del CSS del motor.</p>
+        </div>
+
+        <div class="field">
+          <span class="row-label">Detección de sitios oscuros</span>
+          <p class="hint">
+            Los sitios detectados se recuerdan 30 días para no parpadear al
+            volver. Si un sitio cambió de tema, olvidá la lista y se revisa de
+            nuevo.
+          </p>
+          <div class="actions">
+            <button type="button" class="btn" id="forget-dark">
+              Olvidar sitios detectados como oscuros
+            </button>
+          </div>
+          <p class="hint" id="dark-state" role="status" aria-live="polite"></p>
         </div>
 
         <div class="actions">

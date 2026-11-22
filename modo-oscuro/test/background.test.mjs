@@ -20,6 +20,7 @@ function setup(options = {}) {
     titles: {},
     sent: [],
     menus: [],
+    created: [],
     optionsOpened: 0,
   };
   const slot = (name) => ({
@@ -35,6 +36,9 @@ function setup(options = {}) {
       onMessage: slot("runtime.onMessage"),
       openOptionsPage() {
         log.optionsOpened += 1;
+      },
+      getURL(path) {
+        return `chrome-extension://test/${path}`;
       },
     },
     commands: { onCommand: slot("commands.onCommand") },
@@ -80,6 +84,10 @@ function setup(options = {}) {
     tabs: {
       async query() {
         return options.tabs || [{ id: 7, url: "https://www.ejemplo.com/nota" }];
+      },
+      async create(info) {
+        log.created.push(info);
+        return { id: 99 };
       },
       async sendMessage(tabId, message) {
         log.sent.push({ tabId, message });
@@ -213,4 +221,79 @@ test("al activar una pestaña pregunta su estado", async () => {
   listeners["tabs.onActivated"]({ tabId: 7 });
   await settle();
   assert.equal(log.sent[0].message.type, "mo:hello");
+});
+
+test("permite un sitio desde la pantalla de bloqueo", async () => {
+  const { listeners, log } = setup({
+    data: { [MO.KEY]: MO.normalizeSettings(null) },
+  });
+  let reply = null;
+  const keep = listeners["runtime.onMessage"](
+    { type: "mo:allow-host" },
+    { tab: { id: 7, url: "https://m.facebook.com/inicio" } },
+    (value) => {
+      reply = value;
+    },
+  );
+  assert.equal(keep, true);
+  await settle();
+  assert.equal(reply.ok, true);
+  assert.ok(log.data[MO.KEY].blocker.exceptions.includes("m.facebook.com"));
+});
+
+test("no permite un sitio sin dominio http", async () => {
+  const { listeners, log } = setup({
+    data: { [MO.KEY]: MO.normalizeSettings(null) },
+  });
+  let reply = null;
+  listeners["runtime.onMessage"](
+    { type: "mo:allow-host" },
+    { tab: { id: 9, url: "chrome://extensions" } },
+    (value) => {
+      reply = value;
+    },
+  );
+  await settle();
+  assert.equal(reply.ok, false);
+  assert.deepEqual(log.data[MO.KEY].blocker.exceptions, []);
+});
+
+test("volver a bloquear quita la excepción padre", async () => {
+  const base = MO.normalizeSettings({
+    blocker: { exceptions: ["facebook.com", "docs.google.com"] },
+  });
+  const { listeners, log } = setup({ data: { [MO.KEY]: base } });
+  await new Promise((resolve) => {
+    listeners["runtime.onMessage"](
+      { type: "mo:block-host" },
+      { tab: { id: 7, url: "https://m.facebook.com/inicio" } },
+      resolve,
+    );
+  });
+  assert.deepEqual(log.data[MO.KEY].blocker.exceptions, ["docs.google.com"]);
+});
+
+test("la pantalla de bloqueo puede apagar el bloqueo", async () => {
+  const { listeners, log } = setup({
+    data: { [MO.KEY]: MO.normalizeSettings(null) },
+  });
+  await new Promise((resolve) => {
+    listeners["runtime.onMessage"]({ type: "mo:blocker-off" }, {}, resolve);
+  });
+  assert.equal(log.data[MO.KEY].blocker.enabled, false);
+});
+
+test("abre los ajustes en la sección de bloqueo", async () => {
+  const { listeners, log } = setup();
+  let reply = null;
+  listeners["runtime.onMessage"](
+    { type: "mo:open-options", hash: "bloqueo" },
+    {},
+    (value) => {
+      reply = value;
+    },
+  );
+  await settle();
+  assert.equal(reply.ok, true);
+  assert.equal(log.created[0].url, "chrome-extension://test/options/options.html#bloqueo");
 });

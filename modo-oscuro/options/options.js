@@ -300,6 +300,165 @@
     scheduleSave();
   }
 
+  // --- bloqueo de redes ------------------------------------------------------------
+
+  function chip(hostName, onRemove) {
+    const li = document.createElement("li");
+    li.className = "chip";
+    const text = document.createElement("span");
+    text.textContent = hostName;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "chip-x";
+    remove.setAttribute("aria-label", `Quitar ${hostName}`);
+    remove.textContent = "×";
+    remove.addEventListener("click", onRemove);
+    li.append(text, remove);
+    return li;
+  }
+
+  function renderBlocker() {
+    const blocker = settings.blocker;
+    els("block-enabled").checked = blocker.enabled;
+
+    const groups = MO.SOCIAL_SITES.filter((site) =>
+      site.hosts.every((hostName) => blocker.sites.includes(hostName)),
+    ).length;
+    els("block-count").textContent = `${blocker.sites.length} dominios en ${groups} redes`;
+
+    const container = els("block-groups");
+    container.replaceChildren();
+    for (const site of MO.SOCIAL_SITES) {
+      const label = document.createElement("label");
+      label.className = "group";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      const present = site.hosts.filter((hostName) => blocker.sites.includes(hostName));
+      input.checked = present.length === site.hosts.length;
+      input.indeterminate = present.length > 0 && present.length < site.hosts.length;
+      input.addEventListener("change", () => {
+        const next = new Set(settings.blocker.sites);
+        if (input.checked) {
+          for (const hostName of site.hosts) next.add(hostName);
+        } else {
+          for (const hostName of site.hosts) next.delete(hostName);
+        }
+        settings.blocker.sites = MO.normalizeHostList(Array.from(next));
+        renderBlocker();
+        scheduleSave();
+      });
+      const text = document.createElement("span");
+      text.textContent = site.label;
+      label.append(input, text);
+      container.append(label);
+    }
+
+    const chips = els("block-chips");
+    chips.replaceChildren();
+    for (const hostName of blocker.sites) {
+      chips.append(
+        chip(hostName, () => {
+          settings.blocker.sites = settings.blocker.sites.filter((item) => item !== hostName);
+          renderBlocker();
+          scheduleSave();
+        }),
+      );
+    }
+
+    const exceptions = els("block-exceptions");
+    exceptions.replaceChildren();
+    for (const hostName of blocker.exceptions) {
+      exceptions.append(
+        chip(hostName, () => {
+          settings.blocker.exceptions = settings.blocker.exceptions.filter(
+            (item) => item !== hostName,
+          );
+          renderBlocker();
+          scheduleSave();
+        }),
+      );
+    }
+    els("exceptions-empty").hidden = blocker.exceptions.length > 0;
+  }
+
+  function addBlocked(event) {
+    event.preventDefault();
+    const input = els("new-block");
+    const error = els("block-error");
+    const hostName = MO.normalizeHost(input.value);
+    if (!hostName) {
+      error.textContent = "Escribí un dominio válido, por ejemplo ejemplo.com.";
+      error.hidden = false;
+      input.focus();
+      return;
+    }
+    if (settings.blocker.sites.includes(hostName)) {
+      error.textContent = `${hostName} ya está en la lista.`;
+      error.hidden = false;
+      return;
+    }
+    if (settings.blocker.sites.length >= MO.MAX_BLOCKED) {
+      error.textContent = `La lista llegó al máximo de ${MO.MAX_BLOCKED} dominios.`;
+      error.hidden = false;
+      return;
+    }
+    error.hidden = true;
+    settings.blocker.sites = MO.normalizeHostList([...settings.blocker.sites, hostName]);
+    input.value = "";
+    renderBlocker();
+    scheduleSave();
+    markSaving("Guardando");
+  }
+
+  function addException(event) {
+    event.preventDefault();
+    const input = els("new-exception");
+    const error = els("exception-error");
+    const hostName = MO.normalizeHost(input.value);
+    if (!hostName) {
+      error.textContent = "Escribí un dominio válido, por ejemplo ejemplo.com.";
+      error.hidden = false;
+      input.focus();
+      return;
+    }
+    if (settings.blocker.exceptions.includes(hostName)) {
+      error.textContent = `${hostName} ya está permitido.`;
+      error.hidden = false;
+      return;
+    }
+    error.hidden = true;
+    settings.blocker.exceptions = MO.normalizeHostList([
+      ...settings.blocker.exceptions,
+      hostName,
+    ]);
+    input.value = "";
+    renderBlocker();
+    scheduleSave();
+  }
+
+  function forgetDark() {
+    if (!hasChrome) {
+      els("dark-state").textContent = "Vista de ejemplo: no hay lista guardada.";
+      return;
+    }
+    chrome.storage.local.remove(MO.DARK_KEY).then(
+      () => {
+        els("dark-state").textContent =
+          "Lista olvidada. Las pestañas abiertas vuelven a revisar el sitio.";
+      },
+      () => {
+        els("dark-state").textContent = "No se pudo olvidar la lista.";
+      },
+    );
+  }
+
+  function scrollToHash() {
+    const id = String(location.hash || "").replace(/^#/, "");
+    if (!id) return;
+    const target = document.getElementById(id);
+    if (target) target.scrollIntoView({ block: "start" });
+  }
+
   // --- avanzado -------------------------------------------------------------------
 
   function renderAdvanced() {
@@ -339,7 +498,7 @@
 
   function resetAll() {
     const ok = window.confirm(
-      "Se borran los ajustes generales y las reglas por sitio. ¿Continuar?",
+      "Se borran los ajustes generales, las reglas por sitio y la lista de bloqueo. ¿Continuar?",
     );
     if (!ok) return;
     settings = MO.normalizeSettings(null);
@@ -361,6 +520,7 @@
     renderPresets();
     renderSchedule();
     renderSites();
+    renderBlocker();
     renderAdvanced();
     els("global").setAttribute("aria-checked", String(settings.enabled));
   }
@@ -422,6 +582,16 @@
 
   els("add-site").addEventListener("submit", addSite);
 
+  els("block-enabled").addEventListener("change", (event) => {
+    settings.blocker.enabled = event.target.checked;
+    renderBlocker();
+    scheduleSave();
+  });
+  els("add-block").addEventListener("submit", addBlocked);
+  els("add-exception").addEventListener("submit", addException);
+  els("forget-dark").addEventListener("click", forgetDark);
+  window.addEventListener("hashchange", scrollToHash);
+
   els("exclude").addEventListener("input", (event) => {
     settings.exclude = event.target.value;
     scheduleSave();
@@ -466,6 +636,7 @@
       });
       render();
       markSaving("Vista de ejemplo");
+      scrollToHash();
       return;
     }
     try {
@@ -473,6 +644,7 @@
       settings = MO.normalizeSettings(data[KEY]);
       render();
       markSaving("");
+      scrollToHash();
     } catch {
       render();
       markSaving("No se pudieron leer los ajustes");
