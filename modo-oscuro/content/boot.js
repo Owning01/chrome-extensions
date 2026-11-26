@@ -20,7 +20,7 @@
   const MOCSS = globalThis.MOEngine;
   if (!MO || !MOCSS || globalThis.__moBooted) return;
   if (window.top !== window) return;
-  if (location.protocol !== "http:" && location.protocol !== "https:") return;
+  if (!["http:", "https:", "file:"].includes(location.protocol)) return;
   globalThis.__moBooted = true;
 
   const STYLE_ID = "mo-style";
@@ -66,7 +66,7 @@
   let observer = null;
   let listening = false;
 
-  const host = () => MO.normalizeHost(location.hostname);
+  const host = () => MO.hostFromUrl(location.href);
   const context = () => ({ now: new Date(), prefersDark: media.matches });
 
   function readSession(key) {

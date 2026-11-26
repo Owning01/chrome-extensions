@@ -111,6 +111,21 @@
   }
 
   /**
+   * Clave estable para una pestaña. Los archivos locales comparten la clave
+   * «file»: Chrome no expone un host para file:// y la regla se aplica a todos.
+   */
+  function hostFromUrl(value) {
+    try {
+      const url = new URL(String(value));
+      if (url.protocol === "file:") return "file";
+      if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+      return normalizeHost(url.hostname);
+    } catch {
+      return "";
+    }
+  }
+
+  /**
    * Lista de dominios sin repetidos y ya normalizados. Un dominio cubre a sus
    * subdominios: facebook.com bloquea m.facebook.com y web.facebook.com.
    */
@@ -476,6 +491,7 @@
     DEFAULT_BLOCKED,
     DEFAULTS,
     normalizeHost,
+    hostFromUrl,
     normalizeHostList,
     normalizeBlocker,
     hostMatches,

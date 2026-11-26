@@ -59,13 +59,7 @@ async function activeTab() {
 
 function hostOf(tab) {
   if (!tab || !tab.url) return "";
-  try {
-    const url = new URL(tab.url);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
-    return MO.normalizeHost(url.hostname);
-  } catch {
-    return "";
-  }
+  return MO.hostFromUrl(tab.url);
 }
 
 async function allowHost(host) {

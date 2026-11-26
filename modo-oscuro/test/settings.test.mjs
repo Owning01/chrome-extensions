@@ -41,6 +41,14 @@ test("normaliza el dominio", () => {
   assert.equal(MO.normalizeHost("no vale/"), "");
 });
 
+test("extrae la clave de host de una URL, incluida file:", () => {
+  assert.equal(MO.hostFromUrl("https://WWW.Ejemplo.com:8080/ruta?x=1"), "ejemplo.com");
+  assert.equal(MO.hostFromUrl("file:///E:/Temp/apunte.html"), "file");
+  assert.equal(MO.hostFromUrl("file:///C:/index.htm"), "file");
+  assert.equal(MO.hostFromUrl("chrome://extensions"), "");
+  assert.equal(MO.hostFromUrl(""), "");
+});
+
 test("apagado global no se pisa con una regla de sitio", () => {
   const settings = MO.normalizeSettings({
     enabled: false,

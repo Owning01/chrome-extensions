@@ -292,8 +292,8 @@
       if (tab && tab.url) {
         try {
           const url = new URL(tab.url);
-          host = MO.normalizeHost(url.hostname);
-          writable = url.protocol === "http:" || url.protocol === "https:";
+          host = MO.hostFromUrl(tab.url);
+          writable = ["http:", "https:", "file:"].includes(url.protocol);
         } catch {
           writable = false;
         }

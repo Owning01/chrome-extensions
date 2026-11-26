@@ -32,6 +32,7 @@ sociales. No hace red, no tiene telemetría y no lee el historial.
 | CSS propio | ✅ | Global y por sitio, se inyecta al final. |
 | Importar y exportar | ✅ | JSON con todos los ajustes y reglas. |
 | Sincronización entre equipos | ❌ | Los ajustes viven en `chrome.storage.local`. |
+| Archivos `file://` | ✅ | Misma clave `file` para todos los HTML locales. Requiere activar **Permitir acceso a URL de archivos** en los detalles de la extensión. |
 | PDF, `chrome://`, Web Store | ❌ | Chrome no permite inyectar ahí. |
 | Editor visual de elementos | ❌ | Se usan selectores CSS en el campo de exclusiones. |
 
@@ -40,10 +41,14 @@ sociales. No hace red, no tiene telemetría y no lee el historial.
 1. Abrí `chrome://extensions`.
 2. Activá **Modo de desarrollador**.
 3. Elegí **Cargar descomprimida** y seleccioná esta carpeta (`modo-oscuro`).
-4. Recargá las pestañas que ya estaban abiertas.
+4. Si querés oscurecer archivos locales, abrí **Detalles** de la extensión y
+   activá **Permitir acceso a URL de archivos**.
+5. Recargá las pestañas que ya estaban abiertas.
 
 Chrome 110 o superior. Permisos: `storage` y `contextMenus`. El acceso a
-`http://*/*` y `https://*/*` es para inyectar el CSS y decidir el bloqueo.
+`http://*/*`, `https://*/*` y `file:///*` es para inyectar el CSS y decidir el
+bloqueo. Los archivos locales comparten la regla `file`: no hay una regla por
+ruta, porque Chrome no expone un host para `file://`.
 
 ## Uso
 

@@ -161,6 +161,19 @@ test("el atajo por sitio enciende todo si el global está apagado", async () => 
   assert.ok(!rule || rule.engine !== "apagado");
 });
 
+test("el atajo por sitio funciona en archivos locales", async () => {
+  const { listeners, log } = setup({
+    data: { [MO.KEY]: MO.normalizeSettings(null) },
+    tabs: [{ id: 11, url: "file:///E:/Temp/apunte.html" }],
+  });
+  await listeners["commands.onCommand"]("toggle-site");
+  assert.equal(log.data[MO.KEY].sites.file.engine, "apagado");
+
+  await listeners["commands.onCommand"]("toggle-site");
+  const rule = log.data[MO.KEY].sites.file;
+  assert.ok(!rule || rule.engine !== "apagado");
+});
+
 test("el atajo por sitio no toca páginas internas", async () => {
   const { listeners, log } = setup({
     data: { [MO.KEY]: MO.normalizeSettings(null) },
