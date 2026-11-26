@@ -49,7 +49,7 @@ test("extrae la clave de host de una URL, incluida file:", () => {
   assert.equal(MO.hostFromUrl(""), "");
 });
 
-test("reconoce URLs de PDF para dejarlas intactas", () => {
+test("reconoce URLs de PDF para usar el filtro de hoja", () => {
   assert.equal(MO.isPdfUrl("https://ejemplo.com/archivo.PDF?x=1"), true);
   assert.equal(MO.isPdfUrl("file:///E:/Temp/apunte.pdf"), true);
   assert.equal(MO.isPdfUrl("https://ejemplo.com/nota.html"), false);

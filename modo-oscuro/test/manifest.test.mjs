@@ -18,7 +18,9 @@ test("el content script usa la clave file y el protocolo file", () => {
   assert.match(boot, /MO\.hostFromUrl\(location\.href\)/);
 });
 
-test("el content script deja los PDF intactos", () => {
+test("el content script oscurece solo la hoja del PDF", () => {
   const boot = readFileSync(join(ROOT, "content", "boot.js"), "utf8");
   assert.match(boot, /MO\.isPdfUrl\(location\.href\)/);
+  assert.match(boot, /backdrop-filter:grayscale\(1\) url\(#moPdfLut\)/);
+  assert.match(boot, /setPdfOverlay\(active, cfg\)/);
 });

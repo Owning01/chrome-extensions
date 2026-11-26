@@ -135,8 +135,8 @@
   }
 
   /**
-   * Los PDF los dibuja el visor de Chrome. Oscurecer esa página vuelve blancos
-   * los costados, así que se deja intacta.
+   * Marca los PDF para aplicarles el filtro de hoja, que conserva los costados
+   * del visor de Chrome.
    */
   function isPdfUrl(value) {
     try {

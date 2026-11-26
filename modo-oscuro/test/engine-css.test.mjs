@@ -87,6 +87,20 @@ test("cada tema cambia el fondo y el matiz", () => {
   assert.equal(ENGINE.buildCss(base).includes("hue-rotate(165deg)"), false);
 });
 
+test("la tabla del PDF conserva el gris de los costados", () => {
+  const tables = ENGINE.pdfTables(base, 40);
+  assert.equal(tables.length, 3);
+  for (const table of tables) {
+    const values = table.split(" ").map(Number);
+    assert.equal(values.length, 256);
+    assert.equal(values[0], 1);
+    assert.equal(values[40], 0.157);
+    assert.ok(values[255] < 0.1);
+  }
+  const azul = ENGINE.pdfTables({ ...base, theme: "azul" }, 40);
+  assert.equal(Number(azul[2].split(" ")[255]).toFixed(3), (34 / 255).toFixed(3));
+});
+
 test("el CSS propio se inyecta al final", () => {
   const css = ENGINE.buildCss({ ...base, css: ".tarjeta { color: red; }" });
   assert.ok(css.trimEnd().endsWith(".tarjeta { color: red; }"));

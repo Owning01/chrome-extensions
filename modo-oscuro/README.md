@@ -34,7 +34,7 @@ sociales. No hace red, no tiene telemetría y no lee el historial.
 | Importar y exportar | ✅ | JSON con todos los ajustes y reglas. |
 | Sincronización entre equipos | ❌ | Los ajustes viven en `chrome.storage.local`. |
 | Archivos `file://` | ✅ | Misma clave `file` para todos los HTML locales. Requiere activar **Permitir acceso a URL de archivos** en los detalles de la extensión. |
-| PDF | ✅ | Se dejan intactos para que el visor no pinte blancos los costados. |
+| PDF | ✅ | Se oscurece solo la hoja. Los costados gris oscuro del visor quedan como vienen. |
 | `chrome://`, Web Store | ❌ | Chrome no permite inyectar ahí. |
 | Editor visual de elementos | ❌ | Se usan selectores CSS en el campo de exclusiones. |
 
@@ -83,8 +83,10 @@ Sepia y Verde. El valor general se elige en Ajustes. En el popup se guarda como
 regla del sitio, así que podés tener un tema distinto por dominio. **Restablecer
 este sitio** vuelve al tema general.
 
-Los PDF no se tocan. Chrome dibuja el visor con fondos propios; oscurecerlo
-volvía blancos los costados de la página. El badge no se enciende en un PDF.
+En los PDF se oscurece solo la hoja. El visor de Chrome dibuja la hoja y los
+costados en una superficie única, así que un filtro común volvía blancos los
+costados. La extensión pone un overlay con una tabla de colores que invierte el
+papel y conserva el gris del visor. La barra de herramientas no se toca.
 
 ### Sitios que ya son oscuros
 

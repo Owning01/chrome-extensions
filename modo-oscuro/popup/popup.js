@@ -52,7 +52,10 @@
   }
 
   function engineNote(engine) {
-    if (!writable) return "No se aplica en PDF ni en páginas internas.";
+    if (!writable) return "Solo funciona en páginas http, https y archivos.";
+    if (tab && MO.isPdfUrl(tab.url)) {
+      return "En PDF se oscurece solo la hoja. Los costados quedan como vienen.";
+    }
     switch (engine) {
       case "auto":
         return "Aplica filtro solo si la página es clara.";
@@ -306,8 +309,7 @@
         try {
           const url = new URL(tab.url);
           host = MO.hostFromUrl(tab.url);
-          writable =
-            ["http:", "https:", "file:"].includes(url.protocol) && !MO.isPdfUrl(tab.url);
+          writable = ["http:", "https:", "file:"].includes(url.protocol);
         } catch {
           writable = false;
         }

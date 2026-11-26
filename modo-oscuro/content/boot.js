@@ -21,14 +21,12 @@
   if (!MO || !MOCSS || globalThis.__moBooted) return;
   if (window.top !== window) return;
   if (!["http:", "https:", "file:"].includes(location.protocol)) return;
-  if (MO.isPdfUrl(location.href)) {
-    const oldStyle = document.getElementById("mo-style");
-    if (oldStyle) oldStyle.remove();
-    return;
-  }
+  const isPdf = MO.isPdfUrl(location.href);
   globalThis.__moBooted = true;
 
   const STYLE_ID = "mo-style";
+  const PDF_FILTER_ID = "mo-pdf-filter";
+  const PDF_OVERLAY_ID = "mo-pdf-overlay";
   const BLOCK_ID = "mo-block-root";
   const DARK_SESSION = "modo-oscuro:dark";
   const ALLOW_SESSION = "modo-oscuro:allow";
@@ -177,6 +175,68 @@
       (document.head || document.documentElement).appendChild(styleEl);
     }
     styleEl.textContent = css;
+  }
+
+  /**
+   * El visor de PDF dibuja la hoja y los costados en una misma superficie. Un
+   * filtro normal invierte todo y vuelve claros los costados. Este overlay
+   * invierte solo los tonos claros y deja el gris del visor como está.
+   */
+  function pdfSideColor() {
+    try {
+      const node = document.body || document.documentElement;
+      const match = /^rgba?\(\s*(\d+)/.exec(getComputedStyle(node).backgroundColor);
+      return match ? Number(match[1]) : 40;
+    } catch {
+      return 40;
+    }
+  }
+
+  function setPdfOverlay(active, cfg) {
+    let svg = document.getElementById(PDF_FILTER_ID);
+    let overlayEl = document.getElementById(PDF_OVERLAY_ID);
+    if (!active) {
+      if (overlayEl) overlayEl.remove();
+      if (svg) svg.remove();
+      return;
+    }
+    if (!document.documentElement) return;
+
+    const ns = "http://www.w3.org/2000/svg";
+    const tables = MOCSS.pdfTables(cfg || {}, pdfSideColor());
+    if (!svg) {
+      svg = document.createElementNS(ns, "svg");
+      svg.id = PDF_FILTER_ID;
+      svg.setAttribute("width", "0");
+      svg.setAttribute("height", "0");
+      svg.style.position = "absolute";
+      const filter = document.createElementNS(ns, "filter");
+      filter.id = "moPdfLut";
+      filter.setAttribute("color-interpolation-filters", "sRGB");
+      const transfer = document.createElementNS(ns, "feComponentTransfer");
+      ["R", "G", "B"].forEach((channel, index) => {
+        const func = document.createElementNS(ns, `feFunc${channel}`);
+        func.setAttribute("type", "table");
+        func.setAttribute("data-mo-channel", String(index));
+        transfer.appendChild(func);
+      });
+      filter.appendChild(transfer);
+      svg.appendChild(filter);
+      document.documentElement.appendChild(svg);
+    }
+    Array.from(svg.querySelectorAll("[data-mo-channel]")).forEach((func) => {
+      func.setAttribute("tableValues", tables[Number(func.getAttribute("data-mo-channel"))]);
+    });
+
+    if (!overlayEl) {
+      overlayEl = document.createElement("div");
+      overlayEl.id = PDF_OVERLAY_ID;
+      overlayEl.style.cssText =
+        "position:fixed;left:0;right:0;top:56px;bottom:0;z-index:2147483000;pointer-events:none;" +
+        "backdrop-filter:grayscale(1) url(#moPdfLut);" +
+        "-webkit-backdrop-filter:grayscale(1) url(#moPdfLut);";
+      (document.body || document.documentElement).appendChild(overlayEl);
+    }
   }
 
   /**
@@ -368,7 +428,7 @@
     forgetDark(host());
     nativeDark = false;
     probed = false;
-    if (protectDark() && quickDarkHint()) {
+    if (!isPdf && protectDark() && quickDarkHint()) {
       nativeDark = true;
       rememberDark(host());
     }
@@ -380,6 +440,7 @@
   function needsProbe() {
     return Boolean(
       settingsLoaded &&
+        !isPdf &&
         settings.skipDark &&
         !explicitEngine() &&
         !paused &&
@@ -628,6 +689,7 @@
     clearTimeout(probeTimer);
     clearTimeout(reblockTimer);
     setStyle("");
+    setPdfOverlay(false);
     appliedEngine = "apagado";
     result = null;
 
@@ -672,7 +734,7 @@
 
     if (paused) {
       active = false;
-    } else if (protect && nativeDark) {
+    } else if (!isPdf && protect && nativeDark) {
       active = false;
       engine = "apagado";
     } else if (active && engine === "auto") {
@@ -681,7 +743,13 @@
 
     appliedEngine = active ? engine : "apagado";
     const cfg = Object.assign({}, result.cfg, { engine: appliedEngine });
-    setStyle(active ? MOCSS.buildCss(cfg, { host: host() }) : "");
+    if (isPdf) {
+      setStyle("");
+      setPdfOverlay(active, cfg);
+    } else {
+      setPdfOverlay(false);
+      setStyle(active ? MOCSS.buildCss(cfg, { host: host() }) : "");
+    }
 
     scheduleProbe();
     scheduleTimer();
@@ -719,7 +787,7 @@
     }
     if (until) scheduleReblock(until);
 
-    if (protectDark()) {
+    if (!isPdf && protectDark()) {
       const cached = readSession(DARK_SESSION) === "1" || Boolean(darkCache[host()]);
       if (cached) {
         nativeDark = true;

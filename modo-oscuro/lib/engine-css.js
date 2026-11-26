@@ -198,6 +198,30 @@
   }
 
   /**
+   * Tablas para el filtro de PDF. Invierte la hoja, deja el gris de los
+   * costados como está y pone el fondo del tema elegido en las zonas claras.
+   * La primera tabla corresponde a rojo, la segunda a verde y la tercera a azul.
+   */
+  function pdfTables(cfg, sideColor) {
+    const hex = background(cfg).replace("#", "");
+    const target = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const parsed = Number(sideColor);
+    const keep = Number.isFinite(parsed) ? Math.max(0, Math.min(255, Math.round(parsed))) : 40;
+    const cut = Math.max(20, Math.min(90, keep + 30));
+    return target.map((tone) => {
+      const values = [];
+      for (let i = 0; i < 256; i += 1) {
+        let value;
+        if (i <= 10) value = 255 - i;
+        else if (i <= cut) value = keep;
+        else value = tone;
+        values.push(short(value / 255));
+      }
+      return values.join(" ");
+    });
+  }
+
+  /**
    * Luminancia relativa (0 a 1) de un color rgb o rgba. Devuelve null si el
    * color es transparente o no se puede leer.
    */
@@ -228,5 +252,6 @@
     THEME_BG,
     THEME_FILTER,
     invertedBg,
+    pdfTables,
   };
 });
