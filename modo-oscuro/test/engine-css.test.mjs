@@ -90,15 +90,21 @@ test("cada tema cambia el fondo y el matiz", () => {
 test("la tabla del PDF conserva el gris de los costados", () => {
   const tables = ENGINE.pdfTables(base, 40);
   assert.equal(tables.length, 3);
-  for (const table of tables) {
+  const tones = [15, 17, 19];
+  const mapped = (tone, input) =>
+    Number(((255 + ((tone - 255) * input) / 255) / 255).toFixed(3));
+  tables.forEach((table, index) => {
     const values = table.split(" ").map(Number);
     assert.equal(values.length, 256);
     assert.equal(values[0], 1);
     assert.equal(values[40], 0.157);
-    assert.ok(values[255] < 0.1);
-  }
+    assert.equal(values[20], mapped(tones[index], 20));
+    assert.equal(values[255], mapped(tones[index], 255));
+  });
   const azul = ENGINE.pdfTables({ ...base, theme: "azul" }, 40);
-  assert.equal(Number(azul[2].split(" ")[255]).toFixed(3), (34 / 255).toFixed(3));
+  assert.equal(azul[2].split(" ")[255], "0.133");
+  // El texto gris medio tiene que quedar claro, no casi negro.
+  assert.ok(Number(azul[0].split(" ")[100]) > 0.6);
 });
 
 test("el CSS propio se inyecta al final", () => {
