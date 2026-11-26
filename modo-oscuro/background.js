@@ -58,7 +58,7 @@ async function activeTab() {
 }
 
 function hostOf(tab) {
-  if (!tab || !tab.url) return "";
+  if (!tab || !tab.url || MO.isPdfUrl(tab.url)) return "";
   return MO.hostFromUrl(tab.url);
 }
 

@@ -30,6 +30,30 @@
   const NATIVE_BG = "#0f1113";
   const OLED_BG = "#000000";
 
+  // Fondo del motor nativo y matiz añadido al filtro, por tema.
+  const THEME_BG = {
+    clasico: "#0f1113",
+    negro: "#000000",
+    azul: "#0b1622",
+    sepia: "#1c1712",
+    verde: "#0d1a14",
+  };
+  const THEME_FILTER = {
+    clasico: "",
+    negro: "",
+    azul: " sepia(0.2) hue-rotate(165deg) saturate(1.12)",
+    sepia: " sepia(0.38)",
+    verde: " sepia(0.2) hue-rotate(75deg) saturate(1.1)",
+  };
+
+  /** Color que, al invertirse, deja el fondo del tema elegido. */
+  function invertedBg(hex) {
+    const value = String(hex || "").replace("#", "");
+    if (!/^[0-9a-f]{6}$/i.test(value)) return "#ffffff";
+    const parts = [0, 2, 4].map((i) => 255 - parseInt(value.slice(i, i + 2), 16));
+    return "#" + parts.map((n) => n.toString(16).padStart(2, "0")).join("");
+  }
+
   const num = (value, fallback) => {
     const number = Number(value);
     return Number.isFinite(number) ? number : fallback;
@@ -37,7 +61,8 @@
 
   const short = (value) => String(Math.round(value * 1000) / 1000);
 
-  const background = (cfg) => (cfg.oled ? OLED_BG : NATIVE_BG);
+  const background = (cfg) =>
+    cfg.oled ? OLED_BG : THEME_BG[cfg.theme] || NATIVE_BG;
 
   function filterChain(cfg) {
     const brightness = (num(cfg.brightness, 100) / 100) * (1 - num(cfg.dim, 0) / 100);
@@ -52,7 +77,8 @@
     if (contrast !== 1) parts.push(`contrast(${short(contrast)})`);
     if (sepia > 0) parts.push(`sepia(${short(sepia)})`);
     if (saturation !== 1) parts.push(`saturate(${short(saturation)})`);
-    return parts.join(" ");
+    const theme = THEME_FILTER[cfg.theme] || "";
+    return parts.join(" ") + theme;
   }
 
   /**
@@ -84,7 +110,7 @@
 
     rules.push(
       "html:root {",
-      "  background-color: #ffffff !important;",
+      `  background-color: ${invertedBg(background(cfg))} !important;`,
       "  color-scheme: light !important;",
       `  filter: ${chain} !important;`,
       "}",
@@ -199,5 +225,8 @@
     luminance,
     NATIVE_BG,
     OLED_BG,
+    THEME_BG,
+    THEME_FILTER,
+    invertedBg,
   };
 });

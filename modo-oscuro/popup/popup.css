@@ -242,6 +242,35 @@ h2 {
   opacity: 0.5;
 }
 
+.theme-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.theme-picker label {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.theme-picker select {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.theme-picker select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .note {
   margin: -4px 0 0;
   font-size: 11px;

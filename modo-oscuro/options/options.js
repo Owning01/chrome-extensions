@@ -26,6 +26,14 @@
     apagado: "Apagado",
   };
 
+  const themeSelect = els("g-theme");
+  for (const key of MO.THEMES) {
+    const option = document.createElement("option");
+    option.value = key;
+    option.textContent = MO.THEME_LABELS[key] || key;
+    themeSelect.appendChild(option);
+  }
+
   const hasChrome = typeof chrome !== "undefined" && !!chrome.storage;
   const prefs = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -133,6 +141,7 @@
     for (const input of engineInputs) {
       input.checked = input.value === settings.engine;
     }
+    themeSelect.value = settings.theme;
     els("skipDark").checked = settings.skipDark;
     els("invertMedia").checked = settings.invertMedia;
     els("oled").checked = settings.oled;
@@ -540,6 +549,11 @@
       scheduleSave();
     });
   }
+
+  themeSelect.addEventListener("change", (event) => {
+    settings.theme = event.target.value;
+    scheduleSave();
+  });
 
   for (const button of document.querySelectorAll("[data-preset]")) {
     button.addEventListener("click", () => {

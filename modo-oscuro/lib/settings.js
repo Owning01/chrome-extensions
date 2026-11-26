@@ -20,6 +20,14 @@
   const ENGINES = ["auto", "filtro", "nativo", "apagado"];
   const SCHEDULES = ["siempre", "sistema", "horario", "sol"];
   const PRESETS = ["suave", "equilibrado", "intenso", "personalizado"];
+  const THEMES = ["clasico", "negro", "azul", "sepia", "verde"];
+  const THEME_LABELS = {
+    clasico: "Clásico",
+    negro: "Negro puro",
+    azul: "Azul noche",
+    sepia: "Sepia",
+    verde: "Verde",
+  };
 
   const PRESET_VALUES = {
     suave: { brightness: 97, contrast: 92, sepia: 8, saturation: 92 },
@@ -62,6 +70,7 @@
     version: VERSION,
     enabled: true,
     engine: "auto",
+    theme: "clasico",
     preset: "equilibrado",
     brightness: 100,
     contrast: 100,
@@ -122,6 +131,18 @@
       return normalizeHost(url.hostname);
     } catch {
       return "";
+    }
+  }
+
+  /**
+   * Los PDF los dibuja el visor de Chrome. Oscurecer esa página vuelve blancos
+   * los costados, así que se deja intacta.
+   */
+  function isPdfUrl(value) {
+    try {
+      return /\.pdf$/i.test(new URL(String(value)).pathname);
+    } catch {
+      return false;
     }
   }
 
@@ -221,6 +242,7 @@
       const [min, max, fallback] = KNOB_LIMITS[knob];
       rule[knob] = clampNumber(raw[knob], min, max, fallback);
     }
+    if (THEMES.includes(raw.theme)) rule.theme = raw.theme;
     if (typeof raw.invertMedia === "boolean") rule.invertMedia = raw.invertMedia;
     if (typeof raw.oled === "boolean") rule.oled = raw.oled;
     if (typeof raw.exclude === "string" && raw.exclude.trim()) {
@@ -238,6 +260,7 @@
       version: VERSION,
       enabled: typeof input.enabled === "boolean" ? input.enabled : DEFAULTS.enabled,
       engine: ENGINES.includes(input.engine) ? input.engine : DEFAULTS.engine,
+      theme: THEMES.includes(input.theme) ? input.theme : DEFAULTS.theme,
       preset: PRESETS.includes(input.preset) ? input.preset : DEFAULTS.preset,
       invertMedia:
         typeof input.invertMedia === "boolean" ? input.invertMedia : DEFAULTS.invertMedia,
@@ -404,6 +427,7 @@
     const rule = config.sites[key] || null;
     const effective = {
       engine: config.engine,
+      theme: config.theme,
       ...pickKnobs(config),
       invertMedia: config.invertMedia,
       oled: config.oled,
@@ -412,6 +436,7 @@
     };
     if (rule) {
       if (rule.engine) effective.engine = rule.engine;
+      if (rule.theme) effective.theme = rule.theme;
       for (const knob of KNOBS) {
         if (rule[knob] !== undefined) effective[knob] = rule[knob];
       }
@@ -478,6 +503,8 @@
     VERSION,
     ENGINES,
     SCHEDULES,
+    THEMES,
+    THEME_LABELS,
     PRESETS,
     PRESET_VALUES,
     KNOBS,
@@ -492,6 +519,7 @@
     DEFAULTS,
     normalizeHost,
     hostFromUrl,
+    isPdfUrl,
     normalizeHostList,
     normalizeBlocker,
     hostMatches,

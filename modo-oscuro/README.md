@@ -19,6 +19,7 @@ sociales. No hace red, no tiene telemetría y no lee el historial.
 | Filtro universal | ✅ | Invierte colores y restaura el tono con `hue-rotate`. |
 | Motor nativo | ✅ | Solo fondo y controles, para sitios con tema propio. |
 | Fotos y videos con su color | ✅ | Vuelve a invertir `img`, `video`, `canvas`, `svg`, `iframe` y fondos con imagen. |
+| Temas | ✅ | Clásico, Negro puro, Azul noche, Sepia y Verde. Se eligen en el popup o en ajustes y se pueden fijar por sitio. |
 | Brillo, contraste, sepia, saturación | ✅ | Por sitio desde el popup, global desde ajustes. |
 | Luz cálida y atenuar | ✅ | Baja el azul y la intensidad sin tocar el monitor. |
 | Negro puro OLED | ✅ | `#000000` en el motor nativo. |
@@ -33,7 +34,8 @@ sociales. No hace red, no tiene telemetría y no lee el historial.
 | Importar y exportar | ✅ | JSON con todos los ajustes y reglas. |
 | Sincronización entre equipos | ❌ | Los ajustes viven en `chrome.storage.local`. |
 | Archivos `file://` | ✅ | Misma clave `file` para todos los HTML locales. Requiere activar **Permitir acceso a URL de archivos** en los detalles de la extensión. |
-| PDF, `chrome://`, Web Store | ❌ | Chrome no permite inyectar ahí. |
+| PDF | ✅ | Se dejan intactos para que el visor no pinte blancos los costados. |
+| `chrome://`, Web Store | ❌ | Chrome no permite inyectar ahí. |
 | Editor visual de elementos | ❌ | Se usan selectores CSS en el campo de exclusiones. |
 
 ## Instalación
@@ -72,6 +74,17 @@ ruta, porque Chrome no expone un host para `file://`.
 - **Nativo:** pone `color-scheme: dark`, fondo oscuro y controles oscuros. No
   cambia el texto. Sirve para sitios que ya traen su propio tema oscuro.
 - **Apagado:** no toca el sitio.
+
+### Temas
+
+El selector **Tema** cambia el fondo del motor nativo y añade un matiz al
+motor filtro. Los temas son Clásico (el de siempre), Negro puro, Azul noche,
+Sepia y Verde. El valor general se elige en Ajustes. En el popup se guarda como
+regla del sitio, así que podés tener un tema distinto por dominio. **Restablecer
+este sitio** vuelve al tema general.
+
+Los PDF no se tocan. Chrome dibuja el visor con fondos propios; oscurecerlo
+volvía blancos los costados de la página. El badge no se enciende en un PDF.
 
 ### Sitios que ya son oscuros
 

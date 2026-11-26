@@ -76,6 +76,17 @@ test("el modo nativo dibuja las capas de luz y atenuación", () => {
   assert.match(css, /mix-blend-mode: multiply/);
 });
 
+test("cada tema cambia el fondo y el matiz", () => {
+  const azul = ENGINE.buildCss({ ...base, engine: "nativo", theme: "azul" });
+  assert.match(azul, /#0b1622/);
+  const sepia = ENGINE.buildCss({ ...base, engine: "nativo", theme: "sepia" });
+  assert.match(sepia, /#1c1712/);
+  const filtrado = ENGINE.buildCss({ ...base, theme: "azul" });
+  assert.match(filtrado, /hue-rotate\(165deg\)/);
+  assert.match(filtrado, /#f4e9dd/);
+  assert.equal(ENGINE.buildCss(base).includes("hue-rotate(165deg)"), false);
+});
+
 test("el CSS propio se inyecta al final", () => {
   const css = ENGINE.buildCss({ ...base, css: ".tarjeta { color: red; }" });
   assert.ok(css.trimEnd().endsWith(".tarjeta { color: red; }"));

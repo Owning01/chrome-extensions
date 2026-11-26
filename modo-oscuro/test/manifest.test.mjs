@@ -17,3 +17,8 @@ test("el content script usa la clave file y el protocolo file", () => {
   assert.match(boot, /"file:"/);
   assert.match(boot, /MO\.hostFromUrl\(location\.href\)/);
 });
+
+test("el content script deja los PDF intactos", () => {
+  const boot = readFileSync(join(ROOT, "content", "boot.js"), "utf8");
+  assert.match(boot, /MO\.isPdfUrl\(location\.href\)/);
+});

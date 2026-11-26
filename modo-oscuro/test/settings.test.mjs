@@ -49,6 +49,24 @@ test("extrae la clave de host de una URL, incluida file:", () => {
   assert.equal(MO.hostFromUrl(""), "");
 });
 
+test("reconoce URLs de PDF para dejarlas intactas", () => {
+  assert.equal(MO.isPdfUrl("https://ejemplo.com/archivo.PDF?x=1"), true);
+  assert.equal(MO.isPdfUrl("file:///E:/Temp/apunte.pdf"), true);
+  assert.equal(MO.isPdfUrl("https://ejemplo.com/nota.html"), false);
+  assert.equal(MO.isPdfUrl(""), false);
+});
+
+test("normaliza y aplica el tema elegido", () => {
+  assert.equal(MO.normalizeSettings({ theme: "azul" }).theme, "azul");
+  assert.equal(MO.normalizeSettings({ theme: "no-vale" }).theme, "clasico");
+  const settings = MO.normalizeSettings({
+    theme: "sepia",
+    sites: { "ejemplo.com": { theme: "verde" } },
+  });
+  assert.equal(MO.resolve(settings, "ejemplo.com").cfg.theme, "verde");
+  assert.equal(MO.resolve(settings, "otro.com").cfg.theme, "sepia");
+});
+
 test("apagado global no se pisa con una regla de sitio", () => {
   const settings = MO.normalizeSettings({
     enabled: false,

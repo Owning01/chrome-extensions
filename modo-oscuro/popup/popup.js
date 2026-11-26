@@ -13,6 +13,13 @@
   const engineInputs = Array.from(document.querySelectorAll('input[name="engine"]'));
   const KNOBS = ["brightness", "contrast", "sepia", "saturation", "warm", "dim"];
   const CHECKS = ["invertMedia", "oled"];
+  const themeSelect = els("theme");
+  for (const key of MO.THEMES) {
+    const option = document.createElement("option");
+    option.value = key;
+    option.textContent = MO.THEME_LABELS[key] || key;
+    themeSelect.appendChild(option);
+  }
 
   const hasChrome = typeof chrome !== "undefined" && !!(chrome.storage && chrome.tabs);
 
@@ -45,7 +52,7 @@
   }
 
   function engineNote(engine) {
-    if (!writable) return "Solo funciona en páginas http y https.";
+    if (!writable) return "No se aplica en PDF ni en páginas internas.";
     switch (engine) {
       case "auto":
         return "Aplica filtro solo si la página es clara.";
@@ -126,6 +133,8 @@
     for (const knob of KNOBS) els(knob).disabled = !tuning;
     els("invertMedia").disabled = !media;
     els("oled").disabled = !media;
+    themeSelect.value = cfg.theme;
+    themeSelect.disabled = !media;
 
     els("reset-site").hidden = !result.siteRule;
     els("pause").disabled = !writable || !live;
@@ -207,6 +216,10 @@
       setSite(check, event.target.checked);
     });
   }
+
+  themeSelect.addEventListener("change", (event) => {
+    setSite("theme", event.target.value);
+  });
 
   els("reset-site").addEventListener("click", () => {
     delete settings.sites[host];
@@ -293,7 +306,8 @@
         try {
           const url = new URL(tab.url);
           host = MO.hostFromUrl(tab.url);
-          writable = ["http:", "https:", "file:"].includes(url.protocol);
+          writable =
+            ["http:", "https:", "file:"].includes(url.protocol) && !MO.isPdfUrl(tab.url);
         } catch {
           writable = false;
         }

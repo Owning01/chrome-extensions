@@ -21,6 +21,11 @@
   if (!MO || !MOCSS || globalThis.__moBooted) return;
   if (window.top !== window) return;
   if (!["http:", "https:", "file:"].includes(location.protocol)) return;
+  if (MO.isPdfUrl(location.href)) {
+    const oldStyle = document.getElementById("mo-style");
+    if (oldStyle) oldStyle.remove();
+    return;
+  }
   globalThis.__moBooted = true;
 
   const STYLE_ID = "mo-style";

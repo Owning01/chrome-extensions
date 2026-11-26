@@ -174,6 +174,15 @@ test("el atajo por sitio funciona en archivos locales", async () => {
   assert.ok(!rule || rule.engine !== "apagado");
 });
 
+test("el atajo por sitio no toca archivos PDF", async () => {
+  const { listeners, log } = setup({
+    data: { [MO.KEY]: MO.normalizeSettings(null) },
+    tabs: [{ id: 12, url: "file:///E:/Temp/apunte.pdf" }],
+  });
+  await listeners["commands.onCommand"]("toggle-site");
+  assert.deepEqual(log.data[MO.KEY].sites, {});
+});
+
 test("el atajo por sitio no toca páginas internas", async () => {
   const { listeners, log } = setup({
     data: { [MO.KEY]: MO.normalizeSettings(null) },
