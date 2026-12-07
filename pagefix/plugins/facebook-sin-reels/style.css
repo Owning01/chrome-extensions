@@ -1,0 +1,44 @@
+/* PageFix — Facebook: sin Reels y sin publicidad.
+   El CSS se inyecta con origin USER, así que gana ante una regla del sitio
+   de igual especificidad. */
+
+/* 1. Entrada "Reels" del menú lateral */
+div[role="navigation"] li:has(a[aria-label="Reels"]),
+div[role="navigation"] a[aria-label="Reels"] {
+  display: none !important;
+}
+
+/* 2. Pestañas del feed de Reels: Para ti / Siguiendo / Perfil */
+a[href="/reel/?s=tab"],
+a[href*="/reel/following/"],
+a[href*="/reel/profile/"] {
+  display: none !important;
+}
+
+/* 3. Publicaciones de reel: las oculta el script, solo si el link esta en el
+   post y no dentro de un comentario. Los comentarios nunca se tocan. */
+
+/* 4. Panel lateral izquierdo (menu de Facebook). Se oculta la navegacion que
+   convive con el contenido principal, no los menus dentro de un dialogo.
+   El panel propio de Marketplace queda visible: ahi viven el buscador y los
+   filtros, y no es el menu global. */
+div[role="navigation"]:has(~ div[role="main"]):not(:has(input[aria-label*="Marketplace"])) {
+  display: none !important;
+}
+
+/* 5. Columna derecha vacia: se oculta y la fila del layout se centra, para
+   que el contenido visible quede en el medio de la pantalla. */
+div[role="complementary"].pf-fb-rail-empty {
+  display: none !important;
+}
+
+.pf-fb-centered {
+  width: 100% !important;
+  justify-content: center !important;
+}
+
+/* 6. Carrusel "Reels y videos cortos" y anuncios: el script pone la clase
+   en la tarjeta completa. */
+.pf-fb-hide {
+  display: none !important;
+}
