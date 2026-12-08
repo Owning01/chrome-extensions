@@ -32,6 +32,15 @@
 - **Recargar la extensión de verdad**: `/extension/restart` no alcanza si el SW reconecta
   enseguida (sigue con el código viejo en memoria). Hay que dejar el puente **caído ~70 s**;
   al morir el SW, la alarma lo despierta con el código del disco.
+- **Pendiente: adjuntar para editar.** En la UI nueva el botón "Añadir ingredientes
+  a ventana para peticiones" abre un panel (Estilo / Imágenes / Vídeos / Voces /
+  Caracteres / Avatares / **Subir archivo multimedia**) y ya **no hay un
+  `input[type=file]` en el documento**: `flowAttachImage` responde "no encontré el
+  input de archivos" y la edición por adjunto falla. El ítem "Subir archivo
+  multimedia" del panel queda fuera del viewport (rect en x=0, y≈1200-1550), así que
+  hay que resolver el scroll del overlay antes de clicarlo. La edición pidiendo un
+  cambio sobre una imagen que ya está en el chat (miniatura de "Imágenes") es el
+  camino que sí existe.
 - **Trampa nueva**: `innerText` del chat vacío y `flow-batch-info` ausente en proyectos
   nuevos; la confirmación del modelo sale del mensaje del agente. `window.__flowbridgeVersion`
   **no** se ve desde `Runtime.evaluate` (la extensión corre en un mundo aislado): para saber
