@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import json
 import os
 import re
+import shutil
 import time
 import urllib.error
 import urllib.parse
@@ -23,6 +25,58 @@ BRIDGE_DIR = Path(os.environ.get(
     r"G:\Proyectos\19-ExtensionesChrome\generador-fotos",
 ))
 TOKEN_FILE = Path(os.environ.get("FLOW_TOKEN_FILE", str(BRIDGE_DIR / "data" / "token.txt")))
+
+VALID_MODELS = {
+    "pro": "Nano Banana Pro",
+    "nano banana pro": "Nano Banana Pro",
+    "2.1": "Nano Banana 2.1",
+    "nano banana 2.1": "Nano Banana 2.1",
+    "lite": "Nano Banana 2 Lite",
+    "2 lite": "Nano Banana 2 Lite",
+    "nano banana 2 lite": "Nano Banana 2 Lite",
+    "3": "Nano Banana 3",
+    "nb3": "Nano Banana 3",
+    "nano banana 3": "Nano Banana 3",
+}
+
+VALID_ASPECTS = {
+    "16:9": "16:9",
+    "horizontal": "16:9",
+    "landscape": "16:9",
+    "9:16": "9:16",
+    "vertical": "9:16",
+    "portrait": "9:16",
+    "1:1": "1:1",
+    "cuadrado": "1:1",
+    "square": "1:1",
+    "4:3": "4:3",
+    "3:4": "3:4",
+}
+
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+
+
+def normalize_model(model: str) -> str:
+    m = (model or "").strip()
+    if not m:
+        return ""
+    limpio = re.sub(r"^[^\w]+", "", m).strip().lower()
+    return VALID_MODELS.get(limpio, m)
+
+
+def normalize_aspect(aspect: str) -> tuple[str, str | None]:
+    a = (aspect or "").strip()
+    if not a:
+        return "", None
+    norm = VALID_ASPECTS.get(a.lower())
+    if not norm:
+        return "", f"aspecto no soportado: {a!r} (usa 16:9, 4:3, 1:1, 3:4 o 9:16)"
+    return norm, None
+
+
+def normalize_quality(quality: str) -> str:
+    q = (quality or "2k").strip().lower()
+    return q if q in ("1k", "2k") else "2k"
 
 
 def token() -> str:
@@ -92,8 +146,19 @@ def doctor() -> dict:
 
 
 def status() -> dict:
-    """Salud, doctor y log reciente en un solo documento."""
+    """Salud, doctor y log reciente en un solo documento (fallo rápido si el puente está caído)."""
     h = health()
+    if not h.get("ok"):
+        return {
+            "ok": False,
+            "bridge": BASE,
+            "health": h,
+            "error": h.get("error") or "el puente no responde",
+            "pasos": [
+                f"Arrancá el puente desde fuente: pythonw {BRIDGE_DIR / 'launcher.py'}",
+                "No uses GeneradorFotos.exe viejo porque no expone /flow/cmd.",
+            ],
+        }
     d = doctor()
     return {
         "ok": bool(h.get("ok")) and bool(d.get("ok")),
@@ -199,28 +264,60 @@ def menu(wait: float = 30.0) -> dict:
     return wait_result(doc.get("id", ""), timeout=wait)
 
 
-def open_url(url: str, wait: float = 20.0) -> dict:
+def open_url(url: str = "", wait: float = 25.0) -> dict:
     if not url:
-        return cmd("ENSURE_PROJECT", wait=wait)
+        res = cmd("ENSURE_PROJECT", wait=wait)
+        err = str(res.get("error") or (res.get("salida") or {}).get("error") or "").lower()
+        if not res.get("ok") and "no hay pestaña" in err:
+            abierto = post("/flow/abrir", {"url": "https://flow.google.com/"}, timeout=30)
+            if abierto.get("ok"):
+                wait_result(abierto.get("id", ""), timeout=20.0)
+                time.sleep(2.5)
+                return cmd("ENSURE_PROJECT", wait=wait)
+        return res
     doc = post("/flow/abrir", {"url": url}, timeout=30)
     if not doc.get("ok"):
         return doc
     return wait_result(doc.get("id", ""), timeout=wait)
 
 
+def _panel_fallback_note(doc: dict) -> dict:
+    err = str(doc.get("error") or (doc.get("salida") or {}).get("error") or "")
+    if "ajustes" in err.lower():
+        out = dict(doc)
+        out["nota"] = (
+            "En la UI actual de agente de Flow, el panel clásico de ajustes puede no existir. "
+            "Pasá model y aspect directo a generate(model=..., aspect=...)."
+        )
+        return out
+    return doc
+
+
 def settings(model: str = "", aspect: str = "", wait: float = 60.0) -> dict:
     """Aplica modelo y/o proporción y devuelve el ajuste más el estado real."""
-    doc = cmd("AJUSTES", wait=wait, modelo=model or None, aspecto=aspect or None)
+    m = normalize_model(model) if model else ""
+    a, err = normalize_aspect(aspect) if aspect else ("", None)
+    if err:
+        return {"ok": False, "error": err}
+    doc = _panel_fallback_note(cmd("AJUSTES", wait=wait, modelo=m or None, aspecto=a or None))
     vivo = state(wait=20)
-    return {"ok": bool(doc.get("ok")), "ajuste": doc, "estado": vivo.get("state"), "estado_error": vivo.get("error")}
+    return {
+        "ok": bool(doc.get("ok")),
+        "ajuste": doc,
+        "estado": vivo.get("state"),
+        "estado_error": vivo.get("error"),
+    }
 
 
 def set_model(name: str, wait: float = 60.0) -> dict:
-    return cmd("SET_MODEL", wait=wait, name=name)
+    return _panel_fallback_note(cmd("SET_MODEL", wait=wait, name=normalize_model(name)))
 
 
 def set_aspect(ratio: str, wait: float = 60.0) -> dict:
-    return cmd("SET_ASPECT", wait=wait, ratio=ratio)
+    a, err = normalize_aspect(ratio)
+    if err:
+        return {"ok": False, "error": err}
+    return _panel_fallback_note(cmd("SET_ASPECT", wait=wait, ratio=a))
 
 
 def write(text: str, wait: float = 15.0) -> dict:
@@ -239,34 +336,89 @@ def focus(wait: float = 15.0) -> dict:
     return cmd("FOCUS_COMPOSER", wait=wait)
 
 
-def _guardar_base64(b64: str, mime: str, destino: Path) -> Path:
-    crudo = base64.b64decode(b64)
-    ext = {"image/webp": ".webp", "image/png": ".png",
-           "image/jpeg": ".jpg", "image/jpg": ".jpg"}.get(mime, ".webp")
-    nombre = "flow_" + time.strftime("%Y%m%d_%H%M%S") + "_" + hashlib.sha1(crudo).hexdigest()[:8] + ext
-    destino.mkdir(parents=True, exist_ok=True)
-    ruta = destino / nombre
+def _convert_image_bytes(crudo: bytes, target_ext: str) -> bytes:
+    """Convierte bytes de imagen a la extensión solicitada si PIL está disponible."""
+    fmt_map = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP", ".bmp": "BMP"}
+    fmt = fmt_map.get(target_ext.lower())
+    if not fmt:
+        return crudo
+    try:
+        from PIL import Image  # type: ignore
+        with Image.open(io.BytesIO(crudo)) as im:
+            if fmt in ("JPEG", "BMP") and im.mode in ("RGBA", "LA", "P"):
+                im = im.convert("RGB")
+            buf = io.BytesIO()
+            im.save(buf, format=fmt)
+            return buf.getvalue()
+    except Exception:
+        return crudo
+
+
+def _guardar_en_destino(crudo: bytes, mime: str, destino: str | Path, indice: int = 0) -> Path:
+    """Guarda bytes en destino (acepta tanto carpeta como ruta exacta de archivo)."""
+    ext_orig = {"image/webp": ".webp", "image/png": ".png",
+                "image/jpeg": ".jpg", "image/jpg": ".jpg"}.get(mime, ".webp")
+    default_name = f"flow_{time.strftime('%Y%m%d_%H%M%S')}_{hashlib.sha1(crudo).hexdigest()[:8]}{ext_orig}"
+
+    if not destino:
+        carpeta = BRIDGE_DIR / "data" / "images"
+        carpeta.mkdir(parents=True, exist_ok=True)
+        ruta = carpeta / default_name
+        ruta.write_bytes(crudo)
+        return ruta
+
+    dest_path = Path(destino)
+    if dest_path.suffix.lower() in IMAGE_EXTS and not dest_path.is_dir():
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+        if indice > 0:
+            ruta = dest_path.with_name(f"{dest_path.stem}_{indice + 1}{dest_path.suffix}")
+        else:
+            ruta = dest_path
+        datos = crudo if dest_path.suffix.lower() == ext_orig else _convert_image_bytes(crudo, dest_path.suffix)
+        ruta.write_bytes(datos)
+        return ruta
+
+    dest_path.mkdir(parents=True, exist_ok=True)
+    ruta = dest_path / default_name
     ruta.write_bytes(crudo)
+    return ruta
+
+
+def _copiar_archivo_a_destino(origen: Path, destino: str, indice: int = 0) -> Path:
+    if not destino or not origen.is_file():
+        return origen
+    dest_path = Path(destino)
+    if dest_path.suffix.lower() in IMAGE_EXTS and not dest_path.is_dir():
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+        ruta = dest_path if indice == 0 else dest_path.with_name(f"{dest_path.stem}_{indice + 1}{dest_path.suffix}")
+        if origen.suffix.lower() == dest_path.suffix.lower():
+            shutil.copy2(origen, ruta)
+        else:
+            ruta.write_bytes(_convert_image_bytes(origen.read_bytes(), dest_path.suffix))
+        return ruta
+    dest_path.mkdir(parents=True, exist_ok=True)
+    ruta = dest_path / origen.name
+    shutil.copy2(origen, ruta)
     return ruta
 
 
 def capture(limit: int = 4, quality: str = "2k", nuevas: list | None = None,
             destino: str = "", wait: float = 90.0) -> dict:
     """Captura imágenes de la página y las guarda. Nunca devuelve base64."""
-    params = {"max": int(limit), "calidad": quality}
+    params: dict = {"max": int(limit), "calidad": normalize_quality(quality)}
     if nuevas is not None:
         params["nuevas"] = nuevas
     doc = cmd("CAPTURE_IMAGES", wait=wait, **params)
     salida = doc.get("salida") or {}
     if isinstance(salida, dict) and salida.get("images") is not None:
-        carpeta = Path(destino) if destino else (BRIDGE_DIR / "data" / "images")
         guardadas = []
-        for img in salida.get("images") or []:
+        for idx, img in enumerate(salida.get("images") or []):
             meta = {k: v for k, v in img.items() if k not in ("base64", "data")}
             b64 = img.get("base64")
             if b64:
                 try:
-                    ruta = _guardar_base64(b64, img.get("mime", "image/webp"), carpeta)
+                    crudo = base64.b64decode(b64)
+                    ruta = _guardar_en_destino(crudo, img.get("mime", "image/webp"), destino, indice=idx)
                     meta["file"] = str(ruta)
                     meta["name"] = ruta.name
                     meta["bytes"] = ruta.stat().st_size
@@ -312,75 +464,66 @@ def dom(selector: str, limit: int = 20, wait: float = 30.0) -> dict:
     return eval_js(js, wait=wait)
 
 
-def generate_bridge(prompt: str, model: str = "", aspect: str = "", quality: str = "2k",
-                    wait_seconds: int = 240, image: str = "", images: list | None = None,
-                    aspect_in_prompt: bool = True, no_panel: bool = False,
-                    wait: bool = True) -> dict:
-    """Camino viejo: una sola tarea del puente. Sirve para editar una imagen."""
-    cuerpo = {
-        "prompt": prompt,
-        "wait_seconds": max(120, int(wait_seconds)),
-        "want_images": True,
-        "max_images": 4,
-        "quality": quality,
-        "aspecto_en_prompt": bool(aspect_in_prompt),
-        "no_panel": bool(no_panel),
-    }
-    if model:
-        cuerpo["model"] = model
-    if aspect:
-        cuerpo["aspect"] = aspect
-    if image:
-        cuerpo["image"] = image
-    if images:
-        cuerpo["images"] = images
-    doc = post("/flow/generate", cuerpo, timeout=40)
-    if not doc.get("ok") or not wait:
-        return doc
-    return wait_result(doc.get("id", ""), timeout=max(120, int(wait_seconds)) + 60)
+def _gate_limits() -> tuple[float, int]:
+    segundos_entre = float(os.environ.get("FLOW_SEGUNDOS_ENTRE", "30.0"))
+    tope_hora = int(os.environ.get("FLOW_TOPE_HORA", "20"))
+    return segundos_entre, tope_hora
 
 
-def _gate(segundos_entre: float = 30.0, tope_hora: int = 20) -> dict:
-    """Mismo freno que el puente: 30 s entre pedidos y 20 por hora.
-
-    Los dos valores se pueden subir por entorno (FLOW_SEGUNDOS_ENTRE,
-    FLOW_TOPE_HORA) para una tanda puntual; el freno del puente no cambia.
-    """
-    segundos_entre = float(os.environ.get("FLOW_SEGUNDOS_ENTRE", segundos_entre))
-    tope_hora = int(os.environ.get("FLOW_TOPE_HORA", tope_hora))
+def _gate_read() -> list[float]:
     marca = BRIDGE_DIR / "data" / "mcp_generaciones.json"
     try:
         marcas = json.loads(marca.read_text(encoding="utf-8"))
     except Exception:
         marcas = []
     ahora = time.time()
-    marcas = [t for t in marcas if isinstance(t, (int, float)) and ahora - t < 3600]
+    return [float(t) for t in marcas if isinstance(t, (int, float)) and ahora - float(t) < 3600]
+
+
+def _gate_check(wait_gap: bool = True) -> dict:
+    """Verifica el ritmo (30 s entre pedidos, 20 por hora) sin consumir turno aún."""
+    segundos_entre, tope_hora = _gate_limits()
+    marcas = _gate_read()
     if len(marcas) >= tope_hora:
-        return {"ok": False, "error": "limite de " + str(tope_hora) + " generaciones por hora"}
+        mas_vieja = min(marcas)
+        retry = max(1, int(3600 - (time.time() - mas_vieja)) + 1)
+        return {"ok": False, "error": f"límite de {tope_hora} generaciones por hora", "retry_after": retry}
     if marcas:
-        falta = segundos_entre - (ahora - max(marcas))
+        falta = segundos_entre - (time.time() - max(marcas))
         if falta > 0:
+            if not wait_gap:
+                return {"ok": False, "error": f"esperá {int(falta) + 1}s entre pedidos", "retry_after": int(falta) + 1}
             time.sleep(falta)
+    return {"ok": True}
+
+
+def _gate_commit() -> None:
+    """Registra una generación efectivamente enviada."""
+    marca = BRIDGE_DIR / "data" / "mcp_generaciones.json"
+    marcas = _gate_read()
     marcas.append(time.time())
     try:
         marca.parent.mkdir(parents=True, exist_ok=True)
         marca.write_text(json.dumps(marcas[-40:]), encoding="utf-8")
     except OSError:
         pass
-    return {"ok": True}
 
 
-def _slug_aspecto(aspect: str) -> str:
+def _slug_aspecto(aspect: str, prompt: str = "") -> str:
+    """Prefijo de proporción solo si el prompt aún no lo expresa."""
+    p = (prompt or "").lower()
+    if aspect and (aspect in p):
+        return ""
     if aspect == "9:16":
-        return "Vertical 9:16 composition. "
+        return "" if "vertical" in p else "Vertical 9:16 composition. "
     if aspect == "1:1":
-        return "Square 1:1 composition. "
+        return "" if ("cuadrad" in p or "square" in p) else "Square 1:1 composition. "
     if aspect == "4:3":
         return "4:3 composition. "
     if aspect == "3:4":
-        return "Vertical 3:4 composition. "
+        return "" if "vertical" in p else "Vertical 3:4 composition. "
     if aspect == "16:9":
-        return "Horizontal 16:9 composition. "
+        return "" if ("horizontal" in p or "landscape" in p) else "Horizontal 16:9 composition. "
     return ""
 
 
@@ -402,130 +545,240 @@ def send_box(wait: float = 20.0) -> dict:
 
 
 def _base_url(url: str) -> str:
-    """Identidad de la imagen, sin sufijo de tamaño ni de sesion.
-
-    La misma foto aparece como =s1600 en state y =s2048 en la captura, con o
-    sin authuser: se compara solo el id de /asb/.
-    """
+    """Identidad de la imagen, sin sufijo de tamaño ni de sesión."""
     m = re.search(r"/asb/([A-Za-z0-9_\-]+)", url or "")
     return m.group(1) if m else (url or "").split("=s")[0]
 
 
-def settle(max_wait: float = 75.0) -> dict:
-    """Espera a que la pagina quede quieta: sin generar y con el mismo conteo.
+def _proyecto_valido(st_doc: dict) -> bool:
+    st = st_doc.get("state") or {}
+    url = str(st.get("url") or "")
+    return bool(st.get("hasComposer")) or "/project/" in url
 
-    Sin esto, la imagen del pedido anterior llega tarde, entra como "nueva" en
-    el pedido siguiente y cada archivo termina guardando la escena anterior.
+
+def settle(max_wait: float = 30.0, checks: int = 1, interval: float = 1.2) -> dict:
+    """Espera a que la página quede quieta sin desperdiciar tiempo innecesario.
+
+    Sale inmediatamente si no hay pestaña de Flow o no hay proyecto abierto.
+    Con checks=1 responde en ~0.3-0.5 s cuando Flow ya está listo.
     """
     fin = time.time() + max_wait
-    st: dict = {}
+    last_doc: dict = {}
     previo = -1
     iguales = 0
     while time.time() < fin:
-        st = state(wait=15).get("state") or {}
+        last_doc = state(wait=15)
+        if not last_doc.get("ok"):
+            return {"_error": last_doc.get("error") or "no se pudo leer el estado de Flow", "_doc": last_doc}
+        st = last_doc.get("state") or {}
+        if not _proyecto_valido(last_doc):
+            return {"_error": "no hay un proyecto de Flow abierto", "_state": st}
+        if st.get("generating"):
+            iguales = 0
+            previo = len(st.get("urls") or [])
+            time.sleep(interval)
+            continue
         n = len(st.get("urls") or [])
-        if not st.get("generating") and n == previo and n:
+        if checks <= 1:
+            return st
+        if n == previo:
             iguales += 1
-            if iguales >= 3:
+            if iguales >= checks:
                 return st
         else:
-            iguales = 0
+            iguales = 1
         previo = n
-        time.sleep(3)
-    return st
+        time.sleep(interval)
+    return (last_doc.get("state") or {})
+
+
+def generate_bridge(prompt: str, model: str = "", aspect: str = "", quality: str = "2k",
+                    wait_seconds: int = 600, image: str = "", images: list[str] | None = None,
+                    aspect_in_prompt: bool = True, no_panel: bool = False,
+                    wait: bool = True, destino: str = "") -> dict:
+    """Camino del puente (/flow/generate). Usado para editar con imagen de referencia."""
+    ref = image or (images[0] if images else "")
+    avisos_extra: list[str] = []
+    if images and len(images) > 1:
+        avisos_extra.append("Flow adjunta un ingrediente por petición en /flow/generate; se usó el primero.")
+
+    gate = _gate_check(wait_gap=True)
+    if not gate.get("ok"):
+        return gate
+
+    cuerpo: dict = {
+        "prompt": prompt,
+        "wait_seconds": max(120, int(wait_seconds)),
+        "want_images": True,
+        "max_images": 4,
+        "quality": normalize_quality(quality),
+        "aspecto_en_prompt": bool(aspect_in_prompt),
+        "no_panel": bool(no_panel),
+    }
+    if model:
+        cuerpo["model"] = normalize_model(model)
+    if aspect:
+        a, err = normalize_aspect(aspect)
+        if err:
+            return {"ok": False, "error": err}
+        cuerpo["aspect"] = a
+    if ref:
+        cuerpo["image"] = ref
+
+    doc = post("/flow/generate", cuerpo, timeout=40)
+    if not doc.get("ok"):
+        return doc
+    _gate_commit()
+    if not wait:
+        return doc
+
+    res = wait_result(doc.get("id", ""), timeout=max(120, int(wait_seconds)) + 60)
+    if res.get("ok") and destino and res.get("images"):
+        nuevas_imgs = []
+        for idx, im in enumerate(res.get("images") or []):
+            copia = dict(im)
+            f = im.get("file")
+            if f:
+                try:
+                    dest_file = _copiar_archivo_a_destino(Path(f), destino, indice=idx)
+                    copia["file"] = str(dest_file)
+                    copia["name"] = dest_file.name
+                    copia["original_file"] = f
+                except Exception as exc:
+                    copia["copy_error"] = str(exc)
+            nuevas_imgs.append(copia)
+        res["images"] = nuevas_imgs
+    if avisos_extra:
+        res["avisos"] = list(res.get("avisos") or []) + avisos_extra
+    return res
 
 
 def generate(prompt: str, model: str = "", aspect: str = "", quality: str = "2k",
-             wait_seconds: int = 240, image: str = "", images: list | None = None,
+             wait_seconds: int = 600, image: str = "", images: list[str] | None = None,
              aspect_in_prompt: bool = True, no_panel: bool = False,
-             wait: bool = True, destino: str = "") -> dict:
-    """Genera en la UI actual: escribe, hace clic real en enviar, espera y captura.
+             wait: bool = True, destino: str = "", auto_open: bool = True) -> dict:
+    """Genera en la UI actual de Flow: asegura proyecto, escribe, envía por CDP y guarda."""
+    prompt_limpio = (prompt or "").strip()
+    if not prompt_limpio:
+        return {"ok": False, "error": "falta 'prompt'"}
 
-    La UI de agente de Flow no tiene el panel de ajustes viejo. Este camino usa
-    el boton real de enviar y despues guarda las imagenes nuevas en disco.
-    Si viene image, delega en el camino viejo para adjuntar la referencia.
-    """
+    # Nano Banana 3 es el default de la cuenta Pro desde 2026-12: si no piden
+    # otro modelo, se pide ese (el agente lo lee del prompt y lo confirma).
+    norm_model = normalize_model(model) or "Nano Banana 3"
+    norm_aspect, aspect_err = normalize_aspect(aspect)
+    if aspect_err:
+        return {"ok": False, "error": aspect_err}
+    norm_quality = normalize_quality(quality)
+
     if image or images:
-        return generate_bridge(prompt, model=model, aspect=aspect, quality=quality,
-                               wait_seconds=wait_seconds, image=image, images=images,
-                               aspect_in_prompt=aspect_in_prompt, no_panel=no_panel, wait=wait)
+        return generate_bridge(
+            prompt_limpio, model=norm_model, aspect=norm_aspect, quality=norm_quality,
+            wait_seconds=wait_seconds, image=image, images=images,
+            aspect_in_prompt=aspect_in_prompt, no_panel=no_panel, wait=wait, destino=destino,
+        )
     if not wait:
-        return {"ok": False, "error": "generate sin espera no esta soportado; usa wait=true"}
+        return {"ok": False, "error": "generate sin espera no está soportado; usá wait=true"}
 
-    gate = _gate()
+    gate = _gate_check(wait_gap=True)
     if not gate.get("ok"):
         return gate
 
     st = settle()
+    if st.get("_error") and auto_open:
+        opened = open_url("", wait=25.0)
+        if opened.get("ok"):
+            time.sleep(1.5)
+            st = settle()
+    if st.get("_error"):
+        return {"ok": False, "error": st["_error"], "detalle": st.get("_doc") or st.get("_state")}
+
     urls_antes = list(st.get("urls") or [])
     imagenes_antes = len(urls_antes)
-    if not imagenes_antes:
-        return {"ok": False, "error": "la pagina no tiene imagenes; abri un proyecto en Flow"}
 
-    texto = prompt.strip()
-    if model and "nano banana" not in texto.lower():
-        texto += " Use " + model + "."
-    if aspect and aspect_in_prompt:
-        texto = _slug_aspecto(aspect) + texto
+    texto = prompt_limpio
+    if norm_model and "nano banana" not in texto.lower():
+        texto += " Use " + norm_model + "."
+    if norm_aspect and aspect_in_prompt:
+        texto = _slug_aspecto(norm_aspect, texto) + texto
 
     clear(wait=15)
     escrito = write(texto, wait=20)
     if not (escrito.get("salida") or {}).get("ok", True):
         return {"ok": False, "error": "no pude escribir el prompt", "detalle": escrito}
+
+    muestra = texto[:40]
     vivo = (state(wait=15).get("state") or {}).get("composerText") or ""
-    if texto[:40] and texto[:40] not in vivo:
+    if muestra and muestra not in vivo:
         clear(wait=15)
         write(texto, wait=20)
+        vivo = (state(wait=15).get("state") or {}).get("composerText") or ""
+        if muestra not in vivo:
+            return {"ok": False, "error": "el texto no quedó en el composer de Flow", "composerText": vivo}
 
-    sb = send_box()
-    box = sb.get("box")
+    # Preferimos SUBMIT_BOX del content script (sin abrir debugger/Runtime.evaluate);
+    # solo caemos a send_box() por eval si no devolvió coordenadas.
+    caja = cmd("SUBMIT_BOX", wait=15)
+    box = (caja.get("salida") or {}).get("box")
+    sb: dict = caja
     if not box:
-        eval_js("window.scrollTo(0, document.body.scrollHeight); 'ok'", wait=15)
-        time.sleep(1)
         sb = send_box()
         box = sb.get("box")
     if not box:
-        caja = cmd("SUBMIT_BOX", wait=20)
-        box = (caja.get("salida") or {}).get("box")
+        eval_js("window.scrollTo(0, document.body.scrollHeight); 'ok'", wait=15)
+        time.sleep(0.8)
+        caja = cmd("SUBMIT_BOX", wait=15)
+        box = (caja.get("salida") or {}).get("box") or send_box().get("box")
     if not box:
-        return {"ok": False, "error": "no encontre el boton de enviar", "detalle": sb}
+        return {"ok": False, "error": "no encontré el botón de enviar", "detalle": sb}
 
     clic = click(int(box.get("x", 0)), int(box.get("y", 0)), wait=20)
     if not clic.get("ok"):
-        return {"ok": False, "error": "el clic real no llego", "detalle": clic}
+        return {"ok": False, "error": "el clic real no llegó", "detalle": clic}
 
-    # La UI nueva tarda y WAIT_DONE confunde "empezo" con "termino": se mira el
-    # estado real hasta que haya URLs nuevas y la app deje de generar.
-    fin = time.time() + max(120, int(wait_seconds))
-    vivo = {}
+    _gate_commit()
+
+    t_inicio = time.time()
+    fin = t_inicio + max(120, int(wait_seconds))
+    vivo_st: dict = {}
+    vio_generando = False
+    parado_sin_imagen = 0
     while time.time() < fin:
-        vivo = state(wait=10).get("state") or {}
-        urls = vivo.get("urls") or []
-        if len(urls) > imagenes_antes and not vivo.get("generating"):
+        st_doc = state(wait=10)
+        vivo_st = st_doc.get("state") or {}
+        urls = vivo_st.get("urls") or []
+        generando = bool(vivo_st.get("generating"))
+        if generando:
+            vio_generando = True
+            parado_sin_imagen = 0
+        if len(urls) > imagenes_antes and not generando:
             break
-        time.sleep(4)
+        if vio_generando and not generando and len(urls) <= imagenes_antes:
+            parado_sin_imagen += 1
+            if parado_sin_imagen >= 3:
+                return {
+                    "ok": False,
+                    "error": vivo_st.get("error") or "Flow detuvo la generación sin producir imágenes nuevas",
+                    "estado": vivo_st,
+                }
+        time.sleep(2.0 if (time.time() - t_inicio) < 30 else 3.5)
     else:
-        return {"ok": False, "error": "Flow no termino la generacion", "estado": vivo}
+        return {"ok": False, "error": "Flow no terminó la generación a tiempo", "estado": vivo_st}
 
-    # La pagina tiene que quedar quieta antes de capturar: si no, se guarda la
-    # imagen del pedido anterior, que llego tarde.
-    quieto = settle()
+    quieto = settle(max_wait=15.0, checks=2, interval=1.0)
+    if quieto.get("_error"):
+        quieto = vivo_st
     urls_despues = list(quieto.get("urls") or [])
     viejas = {_base_url(u) for u in urls_antes}
     nuevas = [u for u in urls_despues if _base_url(u) not in viejas]
     if not nuevas:
-        return {"ok": False, "error": "termino pero no aparecio una imagen nueva",
-                "estado": quieto}
+        return {"ok": False, "error": "terminó pero no apareció una imagen nueva", "estado": quieto}
 
-    cap = capture(limit=6, quality=quality, nuevas=urls_antes, destino=destino, wait=120)
+    cap = capture(limit=6, quality=norm_quality, nuevas=urls_antes, destino=destino, wait=120)
     imgs = ((cap.get("salida") or {}).get("images") or [])
     objetivo = {_base_url(u) for u in nuevas}
     imgs = [im for im in imgs if _base_url(im.get("url", "")) in objetivo]
     if not imgs:
-        # El filtro de nuevas del content script compara la URL completa, que
-        # cambia de tamano y de authuser. Si no coincide, se baja todo y se
-        # filtra aca por id.
-        cap = capture(limit=8, quality=quality, destino=destino, wait=150)
+        cap = capture(limit=8, quality=norm_quality, destino=destino, wait=150)
         imgs = [im for im in ((cap.get("salida") or {}).get("images") or [])
                 if _base_url(im.get("url", "")) in objetivo]
     usado = quieto.get("ultimoLote") or {}

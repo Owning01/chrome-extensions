@@ -54,10 +54,12 @@ def main() -> int:
     p.add_argument("--model", default="")
     p.add_argument("--aspect", default="")
     p.add_argument("--quality", default="2k")
-    p.add_argument("--wait", type=int, default=240)
+    p.add_argument("--wait", type=int, default=600)
     p.add_argument("--image", default="")
     p.add_argument("--destino", default="")
     p.add_argument("--no-panel", action="store_true")
+    p.add_argument("--no-aspect-in-prompt", action="store_false", dest="aspect_in_prompt", default=True)
+    p.add_argument("--no-auto-open", action="store_false", dest="auto_open", default=True)
     p.add_argument("--async", action="store_true", dest="no_wait")
 
     p = sub.add_parser("wait"); p.add_argument("id"); p.add_argument("--seconds", type=int, default=180)
@@ -65,7 +67,7 @@ def main() -> int:
     sub.add_parser("tasks")
     sub.add_parser("images")
     p = sub.add_parser("image"); p.add_argument("id")
-    p = sub.add_parser("capture"); p.add_argument("--max", type=int, default=4); p.add_argument("--quality", default="2k")
+    p = sub.add_parser("capture"); p.add_argument("--max", type=int, default=4); p.add_argument("--quality", default="2k"); p.add_argument("--destino", default="")
     p = sub.add_parser("click"); p.add_argument("x", type=int); p.add_argument("y", type=int)
     p = sub.add_parser("eval"); p.add_argument("code", nargs="+")
     p = sub.add_parser("dom"); p.add_argument("selector"); p.add_argument("--limit", type=int, default=20)
@@ -91,13 +93,14 @@ def main() -> int:
     elif a.cmd == "generate":
         show(client.generate(" ".join(a.prompt), model=a.model, aspect=a.aspect,
                              quality=a.quality, wait_seconds=a.wait, image=a.image,
-                             no_panel=a.no_panel, wait=not a.no_wait, destino=a.destino))
+                             aspect_in_prompt=a.aspect_in_prompt, no_panel=a.no_panel,
+                             wait=not a.no_wait, destino=a.destino, auto_open=a.auto_open))
     elif a.cmd == "wait": show(client.wait_result(a.id, timeout=a.seconds))
     elif a.cmd == "result": show(client.result(a.id, wait=a.seconds))
     elif a.cmd == "tasks": show(client.tasks())
     elif a.cmd == "images": show(client.images())
     elif a.cmd == "image": show(client.image(a.id))
-    elif a.cmd == "capture": show(client.capture(a.max, a.quality))
+    elif a.cmd == "capture": show(client.capture(a.max, a.quality, destino=a.destino))
     elif a.cmd == "click": show(client.click(a.x, a.y))
     elif a.cmd == "eval": show(client.eval_js(" ".join(a.code)))
     elif a.cmd == "dom": show(client.dom(a.selector, limit=a.limit))

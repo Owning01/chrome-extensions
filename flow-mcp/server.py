@@ -19,11 +19,14 @@ from mcp.server.fastmcp import FastMCP  # noqa: E402
 mcp = FastMCP(
     "flow",
     instructions=(
-        "Control de flow.google.com a través del puente local GeneradorFotos. "
-        "Antes de generar, mirá status y state. Una generación a la vez: el puente "
-        "permite 30 s entre pedidos y 20 por hora. Para tocar cualquier parte de la "
-        "página usá dom, eval_js o click; para parámetros usá settings, set_model o "
-        "set_aspect. Las imágenes quedan en disco y se devuelven con su ruta."
+        "Control exclusivo de Google Flow (flow.google.com) a través del puente local GeneradorFotos. "
+        "Flujo recomendado: 1) llamá `status` para verificar puente y extensión; "
+        "2) llamá `generate(prompt, model=..., aspect=..., destino=...)` (abre/crea proyecto solo si falta, "
+        "espera hasta 600 s por defecto porque Nano Banana Pro puede tardar >5 min, y guarda la imagen en disco). "
+        "Para editar una imagen existente, pasá `image=<id-de-images-o-ruta>`. "
+        "Respeta el ritmo: 1 pedido a la vez, 30 s entre pedidos y 20 por hora. "
+        "Nota UI agente: model y aspect se envían directo a `generate`; `settings`/`set_model`/`set_aspect` "
+        "solo aplican si el panel clásico está presente. Para inspeccionar o tocar el DOM usá `state`, `dom`, `eval` o `click`."
     ),
 )
 
@@ -120,22 +123,28 @@ def focus_tool() -> dict:
 @mcp.tool(name="generate")
 def generate_tool(
     prompt: str,
-    model: str = "",
+    model: str = "Nano Banana 3",
     aspect: str = "",
     quality: str = "2k",
-    wait_seconds: int = 240,
+    wait_seconds: int = 600,
     image: str = "",
     images: list[str] | None = None,
     aspect_in_prompt: bool = True,
     no_panel: bool = False,
     wait: bool = True,
     destino: str = "",
+    auto_open: bool = True,
 ) -> dict:
-    """Genera una imagen en Flow y espera el resultado.
+    """Genera o edita una imagen en Google Flow y la guarda en disco.
 
-    prompt: qué generar. model: Nano Banana Pro, 2.1 o 2 Lite. aspect: 16:9, 4:3, 1:1, 3:4, 9:16.
-    quality: 1k o 2k. image: id de /images para editar. images: ids de referencia.
-    El puente permite 30 s entre pedidos y 20 por hora.
+    prompt: qué generar o qué cambio aplicar (si se pasa `image`, indicá qué conservar).
+    model: 'Nano Banana 3' (o '3', default de la cuenta Pro), 'Nano Banana 2.1' ('2.1'), 'Nano Banana 2 Lite' ('lite').
+    aspect: '16:9', '4:3', '1:1', '3:4', '9:16' (también acepta 'horizontal', 'vertical', 'cuadrado').
+    quality: '1k' o '2k' (por defecto '2k').
+    wait_seconds: tiempo máximo de espera (default 600 s; Nano Banana Pro suele tardar 300-700 s).
+    image: id de `images`, nombre o ruta en carpeta permitida para editar como ingrediente.
+    destino: ruta de carpeta o ruta exacta de archivo (.png, .webp, .jpg) donde guardar la imagen.
+    auto_open: si no hay pestaña/proyecto de Flow abierto, lo abre o crea automáticamente.
     """
     return client.generate(
         prompt=prompt,
@@ -149,6 +158,7 @@ def generate_tool(
         no_panel=no_panel,
         wait=wait,
         destino=destino,
+        auto_open=auto_open,
     )
 
 
