@@ -1,5 +1,42 @@
 # Generador Fotos — bitácora
 
+## 2026-12-08 — Nano Banana 3, UI de agente y la cuenta Pro por email
+
+- **Nano Banana 3 existe y ya es el default de la cuenta Pro.** Verificado en la página
+  real: el selector de *Configuración del agente → Valores predeterminados de imagen*
+  lista `🍌 Nano Banana 2 Lite`, `🍌 Nano Banana 2.1` y `🍌 Nano Banana 3` (con el 3
+  marcado), más 16:9, **2 resultados**, **4K** y razonamiento **Medio**. El agente lo
+  confirma en cada pedido: *"el modelo predeterminado es Nano Banana 3, voy a generar 2
+  imágenes horizontales…"*. Se cambió el default del código a `"Nano Banana 3"`.
+- **La UI ya no es la del panel clásico.** Flow migró a modo agente: no hay
+  `Activador de ajustes` ni chip de modelo en el composer. Los parámetros viven en
+  `Configuración del agente` (botón `settings_2`, aria-label `Configuración del agente`,
+  arriba a la derecha del panel). Con `--sin-panel` no se toca nada y el agente lee el
+  prompt.
+- **El error grande era la cuenta.** El código abría siempre `/u/1/`, que hoy es
+  `percatorone17@gmail.com`: ahí Flow genera con **Nano Banana 2.1**. La cuenta Pro es
+  **`gohcreppyss@gmail.com`** y su índice cambia solo (fue `/u/3`, hoy es `/u/0`). Ahora la
+  extensión lee el email del avatar y, si no coincide, recorre `/u/0..5` hasta encontrar la
+  Pro (`asegurarCuenta`). Evidencia: con la cuenta equivocada el lote decía
+  `🍌 Nano Banana 2.1`; con la Pro, el agente dice `Nano Banana 3`.
+- **Falso positivo eliminado**: en cada generación aparecía *"ajustes: el panel de ajustes
+  no abrió"*. Ahora, si no hay panel clásico visible, `aplicarAjustesEnPagina` devuelve
+  `{salteado: true}` y no avisa. Ojo con `porAria(RE_AJUSTES)`: encuentra el MISMO botón
+  aunque esté `hidden` (su aria-label es "Settings trigger"), así que hay que filtrar por
+  visibilidad.
+- **Pestaña zombi**: una pestaña en la 404 de un proyecto borrado (`/u/1/404?reason=project`)
+  dejaba `chrome.scripting.executeScript` sin resolver **nunca** (ni error ni promesa
+  cumplida) y todo `/flow/state|dump|inspect` respondía "sin resultado para ese id".
+  Ahora hay techo de tiempo en `executeScript`, `tabs.reload` y `tabs.get`, y si la pestaña
+  no da content script se la **cierra y se abre otra** (`prepararFlow`).
+- **Recargar la extensión de verdad**: `/extension/restart` no alcanza si el SW reconecta
+  enseguida (sigue con el código viejo en memoria). Hay que dejar el puente **caído ~70 s**;
+  al morir el SW, la alarma lo despierta con el código del disco.
+- **Trampa nueva**: `innerText` del chat vacío y `flow-batch-info` ausente en proyectos
+  nuevos; la confirmación del modelo sale del mensaje del agente. `window.__flowbridgeVersion`
+  **no** se ve desde `Runtime.evaluate` (la extensión corre en un mundo aislado): para saber
+  la versión del content script hay que preguntarle `VERSION` por mensaje.
+
 ## 2026-10-19 — Los parámetros de Flow (proporción y modelo)
 
 - **Qué cambió**: `--aspecto` y `--modelo` dejaron de ser decorativos. El panel de

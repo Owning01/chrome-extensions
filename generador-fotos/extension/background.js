@@ -5,7 +5,7 @@ const DEFAULT_PORT = 8787;
 
 // Se sube a mano con cada cambio de este archivo. El puente lo compara con el
 // que hay en disco: así sabe (y lo dice) si la extensión quedó con código viejo.
-const CODE_VERSION = 47;
+const CODE_VERSION = 56;
 let ws = null;
 let port = DEFAULT_PORT;
 let reconnectTimer = null;
@@ -220,9 +220,10 @@ async function handleCommand(msg) {
   }
 
   if (msg.type === "flow-cmd") {
-    const tab = await ensureFlowTab(false).catch(() => null);
-    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
-    if (!(await ensureFlowContent(tab.id))) { send({ type: "result", id: msg.id, ok: false, error: "sin content script" }); return; }
+    const crear = msg.kind === "ENSURE_PROJECT";
+    const prep = await prepararFlow(crear);
+    if (!prep.ok) { send({ type: "result", id: msg.id, ok: false, error: prep.error }); return; }
+    const tab = prep.tab;
     const clase = Object.assign({}, msg);
     delete clase.type;
     delete clase.id;
@@ -232,18 +233,18 @@ async function handleCommand(msg) {
   }
 
   if (msg.type === "flow-dump") {
-    const tab = await ensureFlowTab(false).catch(() => null);
-    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
-    if (!(await ensureFlowContent(tab.id))) { send({ type: "result", id: msg.id, ok: false, error: "sin content script" }); return; }
+    const prep = await prepararFlow(false);
+    if (!prep.ok) { send({ type: "result", id: msg.id, ok: false, error: prep.error }); return; }
+    const tab = prep.tab;
     const d = await ask(tab.id, { kind: "DUMP" }, 20000);
     send({ type: "result", id: msg.id, ok: !!(d && d.ok), dump: d || null });
     return;
   }
 
   if (msg.type === "flow-menu") {
-    const tab = await ensureFlowTab(false).catch(() => null);
-    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
-    if (!(await ensureFlowContent(tab.id))) { send({ type: "result", id: msg.id, ok: false, error: "sin content script" }); return; }
+    const prep = await prepararFlow(false);
+    if (!prep.ok) { send({ type: "result", id: msg.id, ok: false, error: prep.error }); return; }
+    const tab = prep.tab;
     const m = await ask(tab.id, { kind: "MENU_PARAMS" }, 20000);
     send({ type: "result", id: msg.id, ok: !!(m && m.ok), menu: m || null });
     return;
@@ -252,7 +253,7 @@ async function handleCommand(msg) {
   // Abre una URL de Flow en la pestaña de Flow (por ejemplo un proyecto que ya
   // existe). Solo flow.google.com: es la unica pagina que se puede tocar.
   if (msg.type === "flow-abrir") {
-    const tab = await ensureFlowTab(false).catch(() => null);
+    const tab = await ensureFlowTab(true).catch(() => null);
     if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
     const url = String(msg.url || "");
     if (!/^https:\/\/flow\.google\.com\//.test(url)) {
@@ -269,27 +270,70 @@ async function handleCommand(msg) {
   }
 
   if (msg.type === "flow-inspect") {
-    const tab = await ensureFlowTab(false).catch(() => null);
-    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de Flow" }); return; }
-    if (!(await ensureFlowContent(tab.id))) { send({ type: "result", id: msg.id, ok: false, error: "sin content script" }); return; }
+    const prep = await prepararFlow(false);
+    if (!prep.ok) { send({ type: "result", id: msg.id, ok: false, error: prep.error }); return; }
+    const tab = prep.tab;
     const ins = await ask(tab.id, { kind: "INSPECCIONAR" }, 20000);
     send({ type: "result", id: msg.id, ok: !!(ins && ins.ok), inspeccion: ins || null, estado: await (async () => { const e = await ask(tab.id, { kind: "GET_STATE" }, 8000); return e && e.state; })() });
     return;
   }
 
   if (msg.type === "flow-probe") {
-    const tab = await ensureFlowTab(true).catch(() => null);
-    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no pude abrir la pestaña de Flow" }); return; }
-    if (!(await ensureFlowContent(tab.id))) { send({ type: "result", id: msg.id, ok: false, error: "sin content script en Flow" }); return; }
+    const prep = await prepararFlow(true);
+    if (!prep.ok) { send({ type: "result", id: msg.id, ok: false, error: prep.error }); return; }
+    const tab = prep.tab;
     const prueba = await flowProbe(tab.id, msg.text || "SONDEO-1234", msg.forzar);
     send({ type: "result", id: msg.id, ...prueba });
     return;
   }
 
-  if (msg.type === "flow-state") {
+  // Lista de pestañas, sin content script: sirve para diagnosticar cuando la
+  // página no responde (estado, si está descartada, cuál es la de Flow).
+  if (msg.type === "flow-tabs") {
+    try {
+      const todos = await conTiempo(chrome.tabs.query({}), 8000, "tabs.query");
+      if (todos && todos.ok === false) throw new Error(todos.error);
+      send({ type: "result", id: msg.id, ok: true, tabs: (todos || []).map((t) => ({
+        id: t.id, url: (t.url || "").slice(0, 140), status: t.status,
+        discarded: !!t.discarded, active: !!t.active, windowId: t.windowId,
+      })) });
+    } catch (e) { send({ type: "result", id: msg.id, ok: false, error: String((e && e.message) || e) }); }
+    return;
+  }
+
+  // Diagnostico de la inyeccion: prueba cada camino por separado y devuelve el
+  // error real. Sirve para saber si la carpeta cargada es la del repo y por que
+  // chrome.scripting no contesta.
+  if (msg.type === "flow-diag") {
     const tab = await ensureFlowTab(false).catch(() => null);
-    if (!tab) { send({ type: "result", id: msg.id, ok: false, error: "no hay pestaña de flow.google.com" }); return; }
-    if (!(await ensureFlowContent(tab.id))) { send({ type: "result", id: msg.id, ok: false, error: "sin content script en Flow" }); return; }
+    const out = {
+      codigo: CODE_VERSION, manifiesto: chrome.runtime.getManifest().version,
+      base: chrome.runtime.getURL(""), tab: tab ? tab.id : null, url: tab ? tab.url : null,
+    };
+    if (tab) {
+      try {
+        const r = await conTiempo(chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => 1 + 1 }), 8000, "func");
+        out.func = r;
+      } catch (e) { out.funcError = String((e && e.message) || e); }
+      try {
+        const r2 = await conTiempo(chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["flow.js"] }), 8000, "files");
+        out.files = r2;
+      } catch (e) { out.filesError = String((e && e.message) || e); }
+      try {
+        out.ping = await ask(tab.id, { kind: "PING" }, 3000);
+      } catch (e) { out.pingError = String((e && e.message) || e); }
+      try {
+        out.version = await ask(tab.id, { kind: "VERSION" }, 3000);
+      } catch (e) { out.versionError = String((e && e.message) || e); }
+    }
+    send({ type: "result", id: msg.id, ok: true, diag: out });
+    return;
+  }
+
+  if (msg.type === "flow-state") {
+    const prep = await prepararFlow(false);
+    if (!prep.ok) { send({ type: "result", id: msg.id, ok: false, error: prep.error }); return; }
+    const tab = prep.tab;
     const st = await ask(tab.id, { kind: "GET_STATE" }, 15000);
     send({ type: "result", id: msg.id, ok: !!(st && st.ok), state: st && st.state, error: st && st.error });
     return;
@@ -366,9 +410,60 @@ async function waitForAnswer(tabId, timeoutMs) {
 // Flow ignora los eventos sintéticos: el texto y el Enter van por el API debugger,
 // que produce eventos confiables (isTrusted). Se adjunta solo para enviar y se suelta.
 
-const FLOW_SCRIPT_VERSION = 41;
+const FLOW_SCRIPT_VERSION = 46;
 
 const FLOW_TAB_KEY = "flowTabId";
+
+// Cuenta de Google con la que se trabaja SIEMPRE (la del plan Pro). El indice
+// /u/N no sirve: se corre cuando se agrega o se quita una cuenta y el sistema
+// terminaba generando con otra cuenta (y con OTRO modelo). Se resuelve por email.
+const CUENTA_FLOW = "gohcreppyss@gmail.com";
+
+// Email de la cuenta con la que esta abierta la pestana, leido del avatar de
+// Google. Va por scripting (no por el content script) para poder comprobarlo
+// antes de inyectarlo.
+async function emailDeLaPestana(tabId) {
+  try {
+    const r = await conTiempo(chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        const t = [...document.querySelectorAll('[aria-label*="@"]')]
+          .map((e) => e.getAttribute("aria-label") || "")
+          .find((x) => x.includes("@"));
+        const m = t && t.match(/[\w.+-]+@[\w-]+\.[\w.]+/);
+        return m ? m[0] : null;
+      },
+    }), 6000, "leer la cuenta");
+    if (Array.isArray(r) && r[0] && typeof r[0].result === "string") return r[0].result;
+    return null;
+  } catch { return null; }
+}
+
+// Deja la pestana en la cuenta Pro. Si ya esta, cuesta una sola lectura.
+async function asegurarCuenta(tabId) {
+  for (let i = 0; i < 8; i++) {
+    const t = await chrome.tabs.get(tabId).catch(() => null);
+    if (!t) return { ok: false, cuenta: null };
+    if (t.status === "complete") break;
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  const actual = await emailDeLaPestana(tabId);
+  if (actual && actual.toLowerCase() === CUENTA_FLOW.toLowerCase()) return { ok: true, cuenta: actual, cambió: false };
+  pushLog("task", "La pestaña de Flow está en " + (actual || "una cuenta desconocida") + " y no en " + CUENTA_FLOW + ": busco la cuenta correcta.");
+  for (let i = 0; i < 6; i++) {
+    try {
+      await conTiempo(chrome.tabs.update(tabId, { url: "https://flow.google.com/u/" + i + "/" }), 8000, "navegar");
+    } catch { continue; }
+    await new Promise((r) => setTimeout(r, 3500));
+    const email = await emailDeLaPestana(tabId);
+    if (email && email.toLowerCase() === CUENTA_FLOW.toLowerCase()) {
+      pushLog("task", "Cuenta Pro encontrada en /u/" + i + "/ (" + email + ").");
+      return { ok: true, cuenta: email, índice: i, cambió: true };
+    }
+  }
+  pushLog("error", "No encontré la cuenta " + CUENTA_FLOW + " entre las sesiones de Chrome.");
+  return { ok: false, cuenta: actual };
+}
 
 async function marcarPestanaPropia(tabId) {
   // storage.LOCAL y no session: session se borra cuando la extensión se recarga
@@ -428,12 +523,44 @@ async function findFlowTab() {
   return tabs[0] || null;
 }
 
+// Devuelve una pestaña de Flow LISTA para hablar con ella.
+// Si la de siempre quedó ZOMBI (el renderer no responde: executeScript no
+// resuelve nunca, ni con techo de tiempo, y recargarla no la revive), se la cierra
+// y se abre una nueva. Es la única forma de recuperarla sin que el usuario
+// recargue Chrome a mano.
+async function prepararFlow(crear) {
+  let tab = await ensureFlowTab(crear).catch(() => null);
+  if (!tab) return { ok: false, error: "no hay pestaña de Flow" };
+  const cuenta = await asegurarCuenta(tab.id);
+  if (!cuenta.ok) return { ok: false, error: "la pestaña de Flow no está en la cuenta " + CUENTA_FLOW };
+  if (cuenta.cambió) await new Promise((r) => setTimeout(r, 1200));
+  if (await ensureFlowContent(tab.id)) return { ok: true, tab };
+  if (activeTask) return { ok: false, error: "sin content script en Flow (hay una tarea en curso)" };
+  pushLog("task", "La pestaña de Flow no responde (renderer muerto): la cierro y abro una nueva.");
+  await conTiempo(chrome.tabs.remove(tab.id).catch(() => null), 6000, "cerrar la pestaña");
+  await new Promise((r) => setTimeout(r, 1500));
+  tab = await ensureFlowTab(true).catch(() => null);
+  if (tab && (await ensureFlowContent(tab.id))) return { ok: true, tab };
+  return { ok: false, error: "sin content script en Flow" };
+}
+
 // Se asegura de que la pestaña corra la versión actual del script.
 // Los content scripts NO se actualizan solos al recargar la extensión: si la
 // versión no coincide, se recarga la pestaña una vez y queda al día.
 async function ensureFlowContent(tabId) {
   const v = await ask(tabId, { kind: "VERSION" }, 2500);
   if (v && v.ok && v.version === FLOW_SCRIPT_VERSION) return true;
+
+  // Una pestana DESCARTADA por el ahorro de memoria de Chrome no ejecuta scripts y
+  // chrome.scripting.executeScript no resuelve NUNCA (ni error ni promesa cumplida):
+  // el handler entero quedaba colgado y el puente decia "sin resultado para ese id".
+  // Se la despierta recargandola.
+  const tabAhora = await conTiempo(chrome.tabs.get(tabId).catch(() => null), 5000, "tabs.get");
+  if (tabAhora && tabAhora.discarded) {
+    pushLog("task", "La pestana de Flow estaba descartada por ahorro de memoria: la recargo para despertarla.");
+    await conTiempo(chrome.tabs.reload(tabId), 10000, "recargar la pestana");
+    await new Promise((r) => setTimeout(r, 3000));
+  }
 
   // Primero se INYECTA (es instantáneo y no toca la página). Recargar era lo
   // primero y con una generación en curso eso la cortaba en seco.
@@ -442,7 +569,8 @@ async function ensureFlowContent(tabId) {
   // respuesta nunca llega: la única forma de quedar limpio es recargar la pestaña.
   if (!v || !v.ok) {
     try {
-      await chrome.scripting.executeScript({ target: { tabId }, files: ["flow.js"] });
+      const iny = await conTiempo(chrome.scripting.executeScript({ target: { tabId }, files: ["flow.js"] }), 8000, "inyectar flow.js");
+      if (iny && iny.ok === false) throw new Error(iny.error);
       await new Promise((r) => setTimeout(r, 600));
       const vi = await ask(tabId, { kind: "VERSION" }, 5000);
       if (vi && vi.ok && vi.version === FLOW_SCRIPT_VERSION) return true;
@@ -457,13 +585,13 @@ async function ensureFlowContent(tabId) {
   }
 
   pushLog("task", "Script de Flow desactualizado: recargo la pestaña.");
-  try { await chrome.tabs.reload(tabId); } catch { /* sigue igual */ }
+  await conTiempo(chrome.tabs.reload(tabId), 10000, "recargar la pestana");
   // Ojo: el "status" puede seguir en "complete" de la carga ANTERIOR durante unos
   // segundos, así que primero se le da tiempo a que la recarga arranque de verdad.
   await new Promise((r) => setTimeout(r, 2500));
   for (let i = 0; i < 30; i++) {
     await new Promise((r) => setTimeout(r, 700));
-    const t = await chrome.tabs.get(tabId).catch(() => null);
+    const t = await conTiempo(chrome.tabs.get(tabId).catch(() => null), 5000, "tabs.get");
     if (t && t.status === "complete") break;
   }
   await new Promise((r) => setTimeout(r, 1500));
@@ -477,7 +605,8 @@ async function ensureFlowContent(tabId) {
 
   // Último recurso: inyectarlo a mano.
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ["flow.js"] });
+    const iny3 = await conTiempo(chrome.scripting.executeScript({ target: { tabId }, files: ["flow.js"] }), 8000, "inyectar flow.js");
+    if (iny3 && iny3.ok === false) throw new Error(iny3.error);
     await new Promise((r) => setTimeout(r, 600));
     const v3 = await ask(tabId, { kind: "VERSION" }, 5000);
     return !!(v3 && v3.ok && v3.version === FLOW_SCRIPT_VERSION);
@@ -823,7 +952,7 @@ async function ensureFlowTab(crear = true) {
   }
   if (ventanaId !== null) {
     try {
-      tab = await chrome.tabs.create({ url: "https://flow.google.com/u/1/", active: false, windowId: ventanaId });
+      tab = await chrome.tabs.create({ url: "https://flow.google.com/", active: false, windowId: ventanaId });
     } catch (e) {
       pushLog("error", "No pude crear la pestaña: " + ((e && e.message) || e));
     }
@@ -832,7 +961,7 @@ async function ensureFlowTab(crear = true) {
     // Sin ventana conocida: se crea una, sin foco.
     pushLog("task", "Chrome no tenía ninguna ventana usable: creo una (sin foco).");
     try {
-      const w = await chrome.windows.create({ url: "https://flow.google.com/u/1/", focused: false });
+      const w = await chrome.windows.create({ url: "https://flow.google.com/", focused: false });
       tab = (w && w.tabs && w.tabs[0]) ? w.tabs[0] : null;
       if (!tab && w && w.id !== undefined) {
         // La ventana se creó pero no me devolvió la pestaña: la busco por su ventana.

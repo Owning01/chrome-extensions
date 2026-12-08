@@ -3,7 +3,7 @@
    Flow ignora los eventos sintéticos. Acá solo se lee estado y se capturan imágenes. */
 (() => {
   "use strict";
-  const FLOW_SCRIPT_VERSION = 41;
+  const FLOW_SCRIPT_VERSION = 46;
   // Si ya está cargada la versión correcta, no hago nada.
   if (window.__flowbridgeVersion === FLOW_SCRIPT_VERSION) return;
   window.__flowbridgeVersion = FLOW_SCRIPT_VERSION;
@@ -35,7 +35,7 @@
   const RE_ENVIAR = /iniciar generación|generar|enviar|start generation|generate|submit|send/i;
   const RE_DETENER = /detener|^stop|stop generating/i;
   const RE_AJUSTES = /activador de ajustes|ajustes de generación|settings trigger|^settings$/i;
-  const RE_INGREDIENTES = /añadir ingredientes|add ingredients|ingredients/i;
+  const RE_INGREDIENTES = /a\u00f1adir ingredientes|agregar ingredientes|add ingredients|ingredients|agregar contenido multimedia|agregar men\u00fa de contenido multimedia|add media/i;
 
   // Busca un botón por su aria-label con la expresión ya armada.
   const porAria = (re) =>
@@ -216,7 +216,7 @@
     } catch {
       c.innerHTML = "<p><br></p>";
     }
-    return { ok: true, text: (c.innerText || "").trim() };
+    return { ok: true, text: texto(c) };
   }
 
   // --- Ajustes: modelo y relación de aspecto ---
@@ -324,8 +324,29 @@
 
   // Aplica modelo y proporcion con UNA sola apertura del panel, y solo toca lo
   // que de verdad difiere de lo que ya esta puesto.
+  // La UI nueva (modo agente) no tiene panel de ajustes: el modelo y la
+  // proporcion los decide la configuracion de la cuenta/proyecto y el agente los
+  // lee del prompt. Tocar el panel ahi es imposible: se saltea en silencio (antes
+  // respondia "el panel de ajustes no abrio" en CADA generacion).
+  function uiAgente() {
+    const s = document.querySelector("flow-agent-mode-switch button, button[aria-label='Agente de Flow']");
+    if (s && (s.getAttribute("aria-pressed") === "true" || /(^|\\s)checked(\\s|$)/.test(String(s.className)))) return true;
+    // El switch solo existe con el composer montado y enfocado. Lo que no engana
+    // es el panel clasico: si su boton no esta visible y tampoco esta el boton por
+    // aria-label, no hay panel que abrir y es la UI nueva.
+    const trigger = document.querySelector(".settings-trigger-button");
+    const hayTrigger = trigger && !trigger.hasAttribute("hidden") && trigger.getBoundingClientRect().width > 0;
+    // OJO: porAria(RE_AJUSTES) encuentra el MISMO boton aunque este hidden (su
+    // aria-label es "Settings trigger"), asi que aca solo cuenta si se ve.
+    const botonClasicoVisible = [...document.querySelectorAll("[aria-label]")].some(
+      (el) => RE_AJUSTES.test(el.getAttribute("aria-label") || "") && el.getBoundingClientRect().width > 0
+    );
+    return !hayTrigger && !botonClasicoVisible;
+  }
+
   async function aplicarAjustesEnPagina(modelo, aspecto) {
     const avisos = [];
+    if (uiAgente()) return { ok: true, salteado: true, uiAgente: true, avisos };
     const abierto = await abrirPanelAjustes();
     if (!abierto.ok) return { ok: false, error: abierto.error || "no se pudo abrir el panel de ajustes", avisos };
     try {
@@ -625,12 +646,24 @@
   // --- Entrar a un proyecto ---
   async function ensureProject() {
     if (projectId()) return { ok: true, projectId: projectId(), creando: false };
-    const cta = [...document.querySelectorAll("button,[role='button'],a")].find((b) =>
-      /nuevo proyecto|new project/i.test((b.innerText || "") + (b.getAttribute("aria-label") || ""))
-    );
+    // Con la pestaña oculta innerText devuelve "" (no hay layout): hay que usar
+    // texto(), que cae a textContent, y mirar también el aria-label.
+    const etiqueta = (b) =>
+      ((b.getAttribute("aria-label") || "") + " " + texto(b)).replace(/\s+/g, " ").trim();
+    const RE_NUEVO = /nuevo proyecto|proyecto nuevo|new project|crear proyecto|create project/i;
+    // La SPA tarda en dibujar la portada: esperar antes de rendirse.
+    let cta = null;
+    for (let i = 0; i < 24; i++) {
+      cta = [...document.querySelectorAll("button,[role='button'],a")].find((b) =>
+        RE_NUEVO.test(etiqueta(b))
+      );
+      if (cta) break;
+      await sleep(500);
+      if (projectId()) return { ok: true, projectId: projectId(), creando: false };
+    }
     if (!cta) return { ok: false, error: "no estoy en un proyecto y no encontré 'Nuevo proyecto'" };
     cta.click();
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 24; i++) {
       await sleep(700);
       if (projectId()) return { ok: true, projectId: projectId(), creando: true };
     }
@@ -663,7 +696,7 @@
       .filter(vis)
       .map((b) => ({
         label: (b.getAttribute("aria-label") || "").slice(0, 60),
-        texto: (b.innerText || "").replace(/\s+/g, " ").trim().slice(0, 40),
+        texto: texto(b).slice(0, 40),
         disabled: !!b.disabled,
         ariaDisabled: b.getAttribute("aria-disabled"),
         box: (() => { const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), w: Math.round(r.width), h: Math.round(r.height) }; })(),
@@ -764,7 +797,7 @@
         projectId: projectId(),
         ultimoLote: loteDelPrompt(prompt) || ultimoLote(),
         hasComposer: !!c,
-        composerText: (c ? c.innerText : "").trim().slice(0, 80),
+        composerText: texto(c).slice(0, 80),
         generating: generating(),
         canSubmit: !!porAria(RE_ENVIAR),
         submitDisponible: (() => { const b = porAria(RE_ENVIAR); return b ? !b.disabled && b.getAttribute("aria-disabled") !== "true" : false; })(),
@@ -778,12 +811,12 @@
         // Mensajes que muestra la app (errores, límites, avisos). Sin esto no hay
         // forma de saber POR QUÉ rechaza una petición.
         avisos: [...document.querySelectorAll('[role="alert"],.mat-mdc-snack-bar-container,.toast,[role="status"],[role="dialog"]')]
-          .filter(vis).map((e) => (e.innerText || "").replace(/\s+/g, " ").trim().slice(0, 250)).filter(Boolean).slice(0, 4),
+          .filter(vis).map((e) => texto(e).slice(0, 250)).filter(Boolean).slice(0, 4),
         // Qué dice el panel abierto: si Flow muestra un error o un aviso, acá se ve.
         overlayTexto: (() => {
           const paneles = [...document.querySelectorAll('[role="menu"],[role="listbox"],.cdk-overlay-pane,.mat-mdc-menu-panel,[role="dialog"],.cdk-overlay-container > *')]
             .filter(vis)
-            .map((p) => (p.innerText || "").replace(/\s+/g, " ").trim().slice(0, 300))
+            .map((p) => texto(p).slice(0, 300))
             .filter(Boolean);
           return paneles.slice(0, 4);
         })(),
@@ -816,7 +849,7 @@
   // hace falta esto.
   function quickState() {
     const c = composer();
-    const t = (c ? c.innerText : "").trim();
+    const t = texto(c);
     return {
       ok: true,
       state: {
@@ -831,7 +864,7 @@
         tarjetas: tarjetas(),
         panelInicio: (document.querySelector("main") || document.body)?.textContent?.slice(0, 300) || "",
         avisos: [...document.querySelectorAll('[role="alert"],.mat-mdc-snack-bar-container,.toast')]
-          .filter(vis).map((e) => (e.innerText || "").replace(/\s+/g, " ").trim().slice(0, 200)).filter(Boolean).slice(0, 3),
+          .filter(vis).map((e) => texto(e).slice(0, 200)).filter(Boolean).slice(0, 3),
         visible: document.visibilityState,
         conFoco: document.hasFocus(),
         focoEnComposer: document.activeElement === c,
@@ -862,7 +895,7 @@
       visible: document.visibilityState,
       hasComposer: !!composer(),
       avisos: [...document.querySelectorAll('[role="alert"],.mat-mdc-snack-bar-container,.toast')]
-        .filter(vis).map((e) => (e.innerText || "").replace(/\s+/g, " ").trim().slice(0, 200)).filter(Boolean).slice(0, 3),
+        .filter(vis).map((e) => texto(e).slice(0, 200)).filter(Boolean).slice(0, 3),
     };
   }
 

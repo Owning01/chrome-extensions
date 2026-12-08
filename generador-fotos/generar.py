@@ -4,7 +4,7 @@
 Uso:
     generar.py "un faro al atardecer"                 -> imagen en el Escritorio
     generar.py "un faro al atardecer" --fondo         -> además la pone de fondo
-    generar.py "..." --modelo "Nano Banana Pro" --aspecto 16:9
+    generar.py "..." --modelo "Nano Banana 3" --aspecto 16:9
     generar.py --estado                               -> ¿está todo conectado?
 
 Habla con el puente local (GeneradorFotos.exe) en http://127.0.0.1:8788.
@@ -118,8 +118,8 @@ public class W {{
 def main() -> int:
     ap = argparse.ArgumentParser(description="Genera una imagen con Flow y la deja lista.")
     ap.add_argument("prompt", nargs="?", help="qué querés generar")
-    ap.add_argument("--modelo", default="Nano Banana Pro",
-                    help="Nano Banana Pro | Nano Banana 2.1 | Nano Banana 2 Lite")
+    ap.add_argument("--modelo", default="Nano Banana 3",
+                    help="Nano Banana 3 | Nano Banana 2.1 | Nano Banana 2 Lite")
     ap.add_argument("--aspecto", default="16:9", help="16:9 | 4:3 | 1:1 | 3:4 | 9:16")
     ap.add_argument("--sin-panel", action="store_true",
                         help="no toca el panel de ajustes (deja cero clics sinteticos en la pagina)")

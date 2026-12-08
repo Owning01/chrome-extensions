@@ -41,6 +41,24 @@ Opciones de `generar.py`: `--modelo`, `--aspecto`, `--calidad` (1k/2k), `--esper
 Además `{"kind":"CLICK","x":..,"y":..}` (clic real por CDP) y `{"kind":"EVAL","codigo":".."}`
 (JS en la página, **pide token**).
 
+## UI de agente y cuenta Pro (2026-12-08)
+
+Flow migró a **modo agente**: no existe el panel clásico (`Activador de ajustes`) ni el chip de
+modelo del composer. El modelo y la proporción viven en **Configuración del agente** (panel
+derecho → botón `settings_2`, `aria-label="Configuración del agente"`):
+
+- *Valores predeterminados de imagen*: modelos `Nano Banana 2 Lite`, `2.1` y **`Nano Banana 3`**
+  (3 seleccionado), proporción, resultados (1-4), resolución **1K/4K** y **nivel de razonamiento**
+  (Bajo/Medio/Alto). Hoy el default de la cuenta Pro es `Nano Banana 3, 16:9, 2 resultados, 4K, Medio`.
+- El agente **lo dice en el chat**: “el modelo predeterminado es Nano Banana 3, voy a generar 2
+  imágenes…”. Esa frase, y el metadato `flow-batch-info` cuando existe, son la verdad; el panel
+  clásico ya no opina.
+- **La cuenta va por email**: la Pro es `gohcreppyss@gmail.com`. El índice `/u/N` no es estable
+  (hoy es `/u/0`, antes `/u/3`); con otra cuenta Flow genera con **2.1**. `asegurarCuenta()` lee el
+  email del avatar y recorre `/u/0..5` hasta encontrar la Pro.
+- Si no hay panel clásico visible, `aplicarAjustesEnPagina` devuelve `{salteado: true}` y **no**
+  avisa “el panel de ajustes no abrió” (era un falso positivo en cada generación).
+
 ## Los parámetros de Flow (lo que hay que saber)
 
 El panel de ajustes es `<flow-prompt-box-settings class="settings-content-overlay">`:
@@ -68,8 +86,11 @@ El panel de ajustes es `<flow-prompt-box-settings class="settings-content-overla
 ## Trampas (las que están escritas en el código)
 
 - La versión del script de Flow se declara en **dos** archivos (`background.js` y `flow.js`):
-  si quedan distintas, la pestaña se recarga en bucle. Hoy: `FLOW_SCRIPT_VERSION` 41 y
-  `CODE_VERSION` 47.
+  si quedan distintas, la pestaña se recarga en bucle. Hoy: `FLOW_SCRIPT_VERSION` 46 y
+  `CODE_VERSION` 56.
+- Para que Chrome cargue código nuevo de la extensión **no alcanza** con `/extension/restart`:
+  si el puente contesta al instante, el service worker sigue vivo con el código viejo. Hay
+  que dejar el puente **caído ~70 s** (el SW muere) y volver a arrancarlo.
 - **Los `aria-label` de Flow están en los dos idiomas**: la app cambió de español a inglés
   sola, en la misma cuenta y sesión. Un selector en un solo idioma no falla con error, falla
   callado: `submitDisponible` queda `false` y el sistema dice "el texto no entró". Los
@@ -93,3 +114,20 @@ El panel de ajustes es `<flow-prompt-box-settings class="settings-content-overla
 
 pestaña 0 s · app 0 s · escritura 0,3 s · ajustes 0 s (con el atajo de memoria) ·
 envío 2-6 s. La generación la hace Flow: **35-60 s** con la cuenta del usuario.
+
+## MCP de Flow (2026-12-02)
+
+`G:\Proyectos\19-ExtensionesChrome\flow-mcp` envuelve este puente como servidor MCP
+(stdio) con 26 herramientas: estado, ajustes, prompt, generación, imágenes, clic real,
+EVAL, captura y comandos del content script.
+
+- Se registra en `opencode.jsonc` como servidor `flow` y usa
+  `G:\Dev\toolchains\python\3.11\python.exe`.
+- **Necesita el puente desde fuente.** `GeneradorFotos.exe` (2026-10-17) no tiene
+  `/flow/cmd` ni `/flow/inspect`; el MCP necesita esos endpoints. Arrancar con
+  `pythonw launcher.py --data ... --profile ... --downloads ...` o recompilar el exe.
+- El MCP no reemplaza al puente: `client.py` compone `/flow/state`, `/flow/cmd`,
+  `/flow/dump`, `/flow/menu` y `/flow/generate`, y guarda las imágenes capturadas.
+- La UI de Flow pasó a modo agente: no hay `Activador de ajustes` ni chip de modelo.
+  El botón de enviar vive dentro de `flow-base-prompt-box` y `WAIT_DONE` vuelve antes
+  de tiempo. El MCP resuelve con `send_box` y polling de `state.generating`.

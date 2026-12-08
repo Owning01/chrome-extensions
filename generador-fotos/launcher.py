@@ -3,12 +3,12 @@
 
 Hace todo en un solo proceso (GeneradorFotos.exe):
   1. Levanta el puente (WebSocket 8787 + API HTTP 8788).
-  2. Mantiene un Chrome propio, con las páginas de generación, fuera de tu vista.
-  3. Reinicia Chrome si se cierra.
+  2. Trabaja sobre TU Chrome, con tu perfil y la extension cargada.
+  3. Abre una pestaña de Flow solo si hace falta.
 
 Modos:
-    GeneradorFotos.exe --setup     Abre el Chrome del puente para configurarlo una vez.
-    GeneradorFotos.exe             Modo normal: Chrome oculto y siempre disponible.
+    GeneradorFotos.exe --setup     Abre chrome://extensions en tu Chrome una vez.
+    GeneradorFotos.exe             Modo normal: solo el puente, sobre tu Chrome.
 
 El navegador del puente NO usa automatización: es un Chrome normal, con perfil
 propio y sin ninguna bandera de automatización. Por eso no se distingue de un Chrome común.
@@ -34,7 +34,8 @@ sys.dont_write_bytecode = True
 import bridge  # noqa: E402
 
 PROFILE_MARK = "generador-fotos-profile"
-GEMINI_URL = "https://gemini.google.com/app"
+FLOW_URL = "https://flow.google.com/"
+EXTENSIONS_URL = "chrome://extensions/"
 EXTENSION_DIR = HERE / "extension"
 SETUP_MARK = ".setup_done"
 
@@ -115,128 +116,34 @@ def user_chrome_open() -> bool:
 
 
 def open_user_chrome() -> bool:
-    """Abre Chrome tal cual lo abrirías vos: tu perfil, sin banderas, con Flow listo.
+    """Abre Flow en el Chrome del usuario: sin banderas y con su perfil.
 
-    No usa --user-data-dir ni ninguna opción de automatización: es tu Chrome normal.
+    Si Chrome ya esta abierto, se suma una pestaña a esa misma ventana. No se usa
+    --user-data-dir ni ninguna bandera de automatizacion.
     """
-    if user_chrome_open():
-        return False
     chrome = find_chrome()
     if not chrome:
-        log("No encontré Chrome para abrir.")
+        log("No encontre Chrome para abrir.")
         return False
     try:
-        subprocess.Popen([chrome, GEMINI_URL], creationflags=DETACHED, close_fds=True)
-        log("Chrome estaba cerrado: lo abrí con tu perfil (sin banderas).")
+        subprocess.Popen([chrome, FLOW_URL], creationflags=DETACHED, close_fds=True)
+        log("Abrí Flow en tu Chrome (sin banderas y con tu perfil).")
         return True
     except Exception as exc:
         log(f"No pude abrir Chrome: {exc}")
         return False
-
-
-def launch_chrome(chrome: str, profile: Path, setup: bool = False) -> None:
-    profile.mkdir(parents=True, exist_ok=True)
-    args = [chrome, f"--user-data-dir={profile}", *COMMON_FLAGS]
-    if setup:
-        args += ["chrome://extensions", GEMINI_URL]
-    else:
-        # Ventana real pero fuera de pantalla: Chrome renderiza normal y nadie la ve.
-        args += ["--window-position=-3200,-3200", "--window-size=1280,900", GEMINI_URL]
-    try:
-        subprocess.Popen(args, creationflags=DETACHED, close_fds=True)
-        log("Chrome " + ("de configuración abierto" if setup else "oculto arrancado"))
-    except Exception as exc:
-        log(f"No pude abrir Chrome: {exc}")
-
-
-def kill_chrome(profile: Path) -> bool:
-    """Cierra el Chrome del puente. Devuelve True si cerró alguno."""
-    ps = (
-        "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
-        f"Where-Object {{ $_.CommandLine -like '*{PROFILE_MARK}*' }} | "
-        "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
-    )
-    try:
-        subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-            capture_output=True, text=True, timeout=40, creationflags=NO_WINDOW,
-        )
-        return True
-    except Exception as exc:
-        log(f"No pude cerrar Chrome: {exc}")
-        return False
-
-
-def lock_path(profile: Path) -> Path:
-    return profile / ".setup_lock"
-
-
-def setup_mode(chrome: str, profile: Path) -> None:
-    log("=== MODO CONFIGURACIÓN (una sola vez) ===")
-    log("1) En la pestaña de extensiones: activá 'Modo de desarrollador' y 'Cargar descomprimida'.")
-    log(f"2) Elegí esta carpeta: {EXTENSION_DIR}")
-    log("   Chrome va a pedir aceptar el permiso 'Depurar otros programas'.")
-    log("   Sin ese permiso, Flow no puede generar (necesita una tecla real).")
-    log("3) Iniciá sesión en Gemini y en Flow con tu cuenta.")
-    log("4) Cerrá esa ventana de Chrome. El puente sigue solo con Chrome oculto.")
-    profile.mkdir(parents=True, exist_ok=True)
-    lock_path(profile).write_text(str(time.time()), encoding="utf-8")
-    if chrome_running(profile):
-        log("Cerrando el Chrome oculto para abrir la ventana de configuración...")
-        kill_chrome(profile)
-        time.sleep(4)  # espera a que se libere el perfil
-    launch_chrome(chrome, profile, setup=True)
-    try:
-        while True:
-            time.sleep(3600)
-    except KeyboardInterrupt:
-        log("Fin del modo configuración")
-
-
-def supervise(chrome: str, profile: Path) -> None:
-    checks = 0
-    warned = False
-    while True:
-        try:
-            lock = lock_path(profile)
-            if lock.exists():
-                if chrome_running(profile):
-                    # Configuración en curso: no me meto.
-                    time.sleep(20)
-                    continue
-                # La ventana de configuración ya se cerró.
-                try:
-                    lock.unlink()
-                except OSError:
-                    pass
-                log("Configuración terminada. Sigo con Chrome oculto.")
-                warned = False
-            if not chrome_running(profile):
-                launch_chrome(chrome, profile, setup=False)
-            if not warned and not bridge.state["ws_connected"] and checks >= 8:
-                warned = True
-                log("Ojo: Chrome está abierto pero la extensión no se conectó.")
-                log("Corré GeneradorFotos.exe --setup para instalarla e iniciar sesión.")
-            checks += 1
-            time.sleep(20)
-        except KeyboardInterrupt:
-            log("Cortando por pedido del usuario")
-            return
-        except Exception as exc:
-            log(f"Error en la supervisión: {exc}")
-            time.sleep(20)
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Generador Fotos: puente + Chrome oculto")
-    ap.add_argument("--setup", action="store_true", help="configurar el Chrome del puente una vez")
+    ap = argparse.ArgumentParser(description="Generador Fotos: puente sobre tu Chrome")
+    ap.add_argument("--setup", action="store_true", help="abrir chrome://extensions en tu Chrome una vez")
     ap.add_argument("--ws", type=int, default=8787, help="puerto WebSocket")
     ap.add_argument("--http", type=int, default=8788, help="puerto del API")
     ap.add_argument("--data", type=str, default=None, help="carpeta de datos")
-    ap.add_argument("--profile", type=str, default=None, help="perfil de Chrome del puente")
+    ap.add_argument("--profile", type=str, default=None, help="(obsoleto) ya no se usa: el puente trabaja sobre tu Chrome")
     ap.add_argument("--downloads", type=str, default=str(bridge.DEFAULT_DOWNLOADS))
     ap.add_argument("--attach-chrome", action="store_true",
-                    help="Corre Chrome con perfil propio (para configurar). Por defecto no abre Chrome.")
+                    help="(Compatibilidad) Ya no abre Chrome: se usa tu Chrome con la extension.")
     ap.add_argument("--no-chrome", action="store_true", help="(Compatibilidad) Igual que sin flags: solo el puente.")
     ap.add_argument("--chrome", type=str, default=None, help="ruta a chrome.exe")
     args = ap.parse_args()
@@ -267,17 +174,13 @@ def main() -> int:
         log("1) En extensiones: 'Modo de desarrollador' + 'Cargar descomprimida'.")
         log(f"2) Elegí: {EXTENSION_DIR}")
         log("3) Aceptá el permiso 'Depurar otros programas' (lo necesita Flow).")
-        log("4) Iniciá sesión en Gemini y en Flow.")
-        setup_mode(chrome, profile)
-        return 0
-
-    if args.attach_chrome:
-        chrome = args.chrome or find_chrome()
-        profile = Path(args.profile) if args.profile else (bridge.ROOT / "chrome-profile")
-        log(f"Chrome: {chrome}")
-        log(f"Perfil: {profile}")
-        log("Se abre el Chrome propio del puente.")
-        supervise(chrome, profile)
+        log("4) Iniciá sesión en Flow.")
+        # Sin --user-data-dir ni banderas: se abre una pestaña en TU Chrome.
+        if chrome:
+            subprocess.Popen([chrome, EXTENSIONS_URL, FLOW_URL],
+                             creationflags=DETACHED, close_fds=True)
+        else:
+            log("No encontre Chrome para abrir la configuracion.")
         return 0
 
     # Default: NO se abre ningún Chrome. El puente escucha y TU Chrome

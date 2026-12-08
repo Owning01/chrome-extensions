@@ -618,7 +618,7 @@ def doctor() -> dict:
         },
         "como_usar": [
             'python generar.py "un faro al atardecer" --fondo',
-            'POST /flow/generate {"prompt":"...","model":"Nano Banana Pro","aspect":"16:9"}',
+            'POST /flow/generate {"prompt":"...","model":"Nano Banana 3","aspect":"16:9"}',
             'POST /flow/generate {"prompt":"cambiale el cielo, conservá el resto","image":"<id>"}',
         ],
     }
@@ -950,6 +950,14 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": "falta 'kind'"})
                 return
             self._flow_cmd(path, {"type": "flow-cmd", **clase})
+            return
+
+        if path == "/flow/diag":
+            self._flow_cmd(path, {"type": "flow-diag"})
+            return
+
+        if path == "/flow/tabs":
+            self._flow_cmd(path, {"type": "flow-tabs"})
             return
 
         if path in ("/flow/dump", "/flow/menu", "/flow/abrir"):
