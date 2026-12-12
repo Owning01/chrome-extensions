@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Controles para Instagram</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 6.1v11.8L18.7 12z" /></svg>
+        </span>
+        <div class="titles">
+          <h1>Controles para Instagram</h1>
+          <p id="status" class="status" data-state="on">Cargando</p>
+        </div>
+        <button
+          id="power"
+          class="power"
+          type="button"
+          role="switch"
+          aria-checked="true"
+          aria-label="Activar la extensión"
+        >
+          <span class="knob" aria-hidden="true"></span>
+        </button>
+      </header>
+
+      <section class="panel">
+        <label class="check">
+          <input id="always" type="checkbox" />
+          <span class="check-text">
+            Mostrar los controles siempre
+            <small>Si no, aparecen al pasar el mouse y se ocultan solos mientras el video corre.</small>
+          </span>
+        </label>
+      </section>
+
+      <section class="panel keys" aria-labelledby="keys-title">
+        <h2 id="keys-title">Con la barra enfocada</h2>
+        <dl>
+          <div><dt><kbd>Espacio</kbd></dt><dd>Reproducir o pausar</dd></div>
+          <div><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>5 segundos atrás o adelante</dd></div>
+          <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Volumen</dd></div>
+          <div><dt><kbd>M</kbd></dt><dd>Silenciar</dd></div>
+          <div><dt><kbd>F</kbd></dt><dd>Pantalla completa</dd></div>
+        </dl>
+      </section>
+
+      <p class="note">
+        La barra aparece abajo del video, como en YouTube. Nada sale de este equipo.
+      </p>
+
+      <footer class="foot">
+        <span class="version" id="version">v0.1.0</span>
+        <a class="link" href="https://www.instagram.com/" target="_blank" rel="noreferrer">
+          Abrir Instagram
+        </a>
+      </footer>
+    </main>
+
+    <script src="../lib/settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -2,7 +2,7 @@
   <img src="docs/banner.svg" alt="Extensiones y herramientas" width="100%">
 </p>
 
-Siete proyectos para Chrome y el escritorio. Cada uno vive en su carpeta, con su
+Ocho proyectos para Chrome y el escritorio. Cada uno vive en su carpeta, con su
 README, sus permisos y sus pruebas. La mayoría son extensiones Manifest V3;
 también hay un generador de imágenes con puente local y un navegador Android.
 
@@ -18,6 +18,7 @@ en `chrome.storage.local`.
 | <img src="bloqueador-pestanas/icons/icon48.png" width="32" height="32" alt=""> | **[Bloqueador de Pestañas](bloqueador-pestanas/)** | Cierra las pestañas que abren los sitios bloqueados y deja pasar las tuyas. Pasa de capítulo solo. | `2.1.0` |
 | <img src="descargador-multimedia/icons/icon48.png" width="32" height="32" alt=""> | **[Descargador Multimedia](descargador-multimedia/)** | Detecta y baja videos, fotos y audio de cualquier web. Convierte a MP3 y une HLS. | `1.4.0` |
 | <img src="click-extractor/assets/click-extract-logo-48.png" width="32" height="32" alt=""> | **[Click Extract](click-extractor/)** | Inspecciona un elemento con un clic: selector, medidas, estilos y captura. | `2.2.0` |
+| <img src="instagram-controles/icons/icon48.png" width="32" height="32" alt=""> | **[Controles para Instagram](instagram-controles/)** | Barra de video estilo YouTube en Instagram: duración, progreso, volumen, velocidad y pantalla completa. | `0.1.0` |
 
 Cada extensión se instala desde su carpeta. Los permisos están explicados en su
 README y ninguna necesita una cuenta.
@@ -47,6 +48,7 @@ Cada proyecto trae sus pruebas sin dependencias externas. Ejemplos:
 cd modo-oscuro        && node --test "test/*.test.mjs"
 cd bloqueador-pestanas && node --test "test/*.test.mjs"
 cd pagefix            && node --test "test/*.test.mjs"
+cd instagram-controles && node --test "test/*.test.mjs"
 ```
 
 Y cada extensión tiene un chequeo del manifest y de los archivos referenciados:
@@ -64,6 +66,7 @@ cd modo-oscuro && node scripts/check.mjs
 ├── bloqueador-pestanas/    Corta las pestañas que abren los sitios
 ├── descargador-multimedia/ Videos, fotos y audio de cualquier web
 ├── click-extractor/        Selector, medidas y estilos de un clic
+├── instagram-controles/    Controles de video tipo YouTube en Instagram
 ├── generador-fotos/        Imágenes con Gemini y Flow, sin API key
 ├── bloqueador-app/         Navegador Android en Flutter
 └── docs/                   Portada de este README

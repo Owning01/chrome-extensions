@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Controles para Instagram",
+  "version": "0.1.0",
+  "description": "Barra de video estilo YouTube en Instagram: duración, progreso, volumen, velocidad y pantalla completa.",
+  "minimum_chrome_version": "110",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Controles para Instagram",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*", "https://instagram.com/*"],
+      "js": [
+        "lib/format.js",
+        "lib/geometry.js",
+        "lib/settings.js",
+        "content/bar.js",
+        "content/boot.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}
